@@ -14,7 +14,7 @@ import type { TopicProps } from './TopicCard';
 import { EditProfileModal } from './EditProfileModal';
 import mascoteModImg from '../assets/mascote_mod.png';
 import { useAuth } from '../context/AuthContext';
-import { api, type TopicoResponse } from '../services/api';
+import { api, getImagemUrl, type TopicoResponse } from '../services/api';
 
 interface ProfileProps {
   onBackToFeed: () => void;
@@ -35,6 +35,8 @@ export function Profile({ onBackToFeed }: ProfileProps) {
   const bioExibicao = usuario?.bio?.trim();
   const matriculaExibicao = usuario?.matricula || 'Não informada';
   const primeiraLetra = nomeExibicao.trim().charAt(0).toUpperCase() || 'U';
+  const fotoUrl = getImagemUrl(usuario?.fotoUrl);
+  const bannerUrl = getImagemUrl(usuario?.bannerUrl);
 
   useEffect(() => {
     async function carregarMeusTopicos() {
@@ -91,11 +93,22 @@ export function Profile({ onBackToFeed }: ProfileProps) {
       <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl shadow-sm border border-slate-100 dark:border-[#2F2F2F] overflow-hidden transition-colors">
         
         {/* Banner Superior */}
-        <div className="h-32 bg-gradient-to-r from-uerj-blue to-uerj-blue-dark dark:from-[#18181b] dark:to-[#121212] relative border-b border-transparent dark:border-[#27272a]">
-          <div className="absolute right-4 top-4">
+        <div className="h-36 sm:h-40 bg-gradient-to-r from-uerj-blue to-uerj-blue-dark dark:from-[#18181b] dark:to-[#121212] relative border-b border-transparent dark:border-[#27272a] overflow-hidden">
+          {bannerUrl && (
+            <>
+              <img
+                src={bannerUrl}
+                alt={`Banner de ${nomeExibicao}`}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15 pointer-events-none" />
+            </>
+          )}
+
+          <div className="absolute right-4 top-4 z-10">
             <button 
               onClick={() => setIsEditModalOpen(true)}
-              className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 dark:bg-zinc-800/80 dark:hover:bg-zinc-700 backdrop-blur-md text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition-all cursor-pointer border border-white/20 dark:border-zinc-700 shadow-xs"
+              className="flex items-center gap-1.5 bg-black/45 hover:bg-black/65 dark:bg-zinc-900/80 dark:hover:bg-zinc-800 backdrop-blur-md text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition-all cursor-pointer border border-white/20 dark:border-zinc-700 shadow-xs"
             >
               <Edit2 className="h-3.5 w-3.5" />
               <span>Editar Perfil</span>
@@ -107,9 +120,17 @@ export function Profile({ onBackToFeed }: ProfileProps) {
         <div className="px-6 sm:px-8 pb-8 pt-0 relative">
           
           {/* Avatar & Badges */}
-          <div className="-mt-14 mb-4 flex items-end justify-between">
-            <div className="w-24 h-24 rounded-2xl bg-uerj-blue dark:bg-zinc-800 text-white dark:text-yellow-400 text-3xl font-black flex items-center justify-center border-4 border-white dark:border-[#1E1E1E] shadow-md uppercase">
-              {primeiraLetra}
+          <div className="-mt-14 mb-4 flex items-end justify-between relative z-10">
+            <div className="w-24 h-24 rounded-2xl bg-uerj-blue dark:bg-zinc-800 text-white dark:text-yellow-400 text-3xl font-black flex items-center justify-center border-4 border-white dark:border-[#1E1E1E] shadow-md uppercase overflow-hidden">
+              {fotoUrl ? (
+                <img
+                  src={fotoUrl}
+                  alt={nomeExibicao}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                primeiraLetra
+              )}
             </div>
             
             <div className="flex items-center gap-2.5">

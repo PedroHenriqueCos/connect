@@ -24,5 +24,7 @@ data class UsuarioResponse(
     val curso: String,
     val campus: String? = null,
     val bio: String? = null,
+    val fotoUrl: String? = null,
+    val bannerUrl: String? = null,
     val role: String
 )

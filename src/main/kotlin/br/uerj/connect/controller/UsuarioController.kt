@@ -6,8 +6,10 @@ import br.uerj.connect.service.UsuarioService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import org.springframework.web.multipart.MultipartFile
 
 @Tag(name = "Usuários", description = "Endpoints para gerenciamento do perfil do usuário")
 @RestController
@@ -24,6 +26,17 @@ class UsuarioController(
         @Valid @RequestBody request: AtualizarUsuarioRequest
     ): ResponseEntity<UsuarioResponse> {
         val usuarioAtualizado = usuarioService.atualizarPerfil(id, request)
+        return ResponseEntity.ok(usuarioAtualizado)
+    }
+
+    @Operation(summary = "Atualizar foto de perfil e/ou banner do aluno")
+    @PostMapping("/{id}/imagens", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    fun atualizarImagens(
+        @PathVariable id: Long,
+        @RequestPart("foto", required = false) foto: MultipartFile?,
+        @RequestPart("banner", required = false) banner: MultipartFile?
+    ): ResponseEntity<UsuarioResponse> {
+        val usuarioAtualizado = usuarioService.atualizarImagens(id, foto, banner)
         return ResponseEntity.ok(usuarioAtualizado)
     }
 

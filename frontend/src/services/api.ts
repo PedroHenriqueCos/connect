@@ -1,4 +1,13 @@
 const API_BASE_URL = 'http://localhost:8080/api';
+export const BACKEND_BASE_URL = 'http://localhost:8080';
+
+export function getImagemUrl(caminho?: string | null): string | undefined {
+  if (!caminho) return undefined;
+  if (caminho.startsWith('http://') || caminho.startsWith('https://') || caminho.startsWith('data:')) {
+    return caminho;
+  }
+  return `${BACKEND_BASE_URL}${caminho}`;
+}
 
 export interface TopicoResponse {
   id: number;
@@ -78,6 +87,8 @@ export interface Usuario {
   curso: string;
   campus?: string;
   bio?: string;
+  fotoUrl?: string;
+  bannerUrl?: string;
   role?: string;
 }
 
@@ -199,6 +210,28 @@ export const api = {
     if (!response.ok) {
       const errorMsg = await response.text();
       throw new Error(errorMsg || 'Erro ao atualizar perfil.');
+    }
+    return response.json();
+  },
+
+  // Atualizar foto de perfil e/ou banner
+  async atualizarImagensPerfil(id: number, foto?: File | null, banner?: File | null): Promise<Usuario> {
+    const formData = new FormData();
+    if (foto) {
+      formData.append('foto', foto);
+    }
+    if (banner) {
+      formData.append('banner', banner);
+    }
+
+    const response = await fetch(`${API_BASE_URL}/usuarios/${id}/imagens`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorMsg = await response.text();
+      throw new Error(errorMsg || 'Erro ao enviar imagens do perfil.');
     }
     return response.json();
   },

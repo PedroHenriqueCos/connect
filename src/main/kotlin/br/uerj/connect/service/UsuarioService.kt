@@ -8,6 +8,11 @@ import br.uerj.connect.model.Usuario
 import br.uerj.connect.repository.UsuarioRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.multipart.MultipartFile
+import java.nio.file.Files
+import java.nio.file.Paths
+import java.nio.file.StandardCopyOption
+import java.util.UUID
 
 @Service
 class UsuarioService(
@@ -75,6 +80,35 @@ class UsuarioService(
     }
 
     @Transactional
+    fun atualizarImagens(id: Long, foto: MultipartFile?, banner: MultipartFile?): UsuarioResponse {
+        val usuario = usuarioRepository.findById(id).orElseThrow {
+            IllegalArgumentException("Usuário não encontrado com o ID: $id")
+        }
+
+        val novaFotoUrl = if (foto != null && !foto.isEmpty) {
+            removerArquivoAntigo(usuario.fotoUrl)
+            salvarImagem(foto, "avatar_$id")
+        } else {
+            usuario.fotoUrl
+        }
+
+        val novoBannerUrl = if (banner != null && !banner.isEmpty) {
+            removerArquivoAntigo(usuario.bannerUrl)
+            salvarImagem(banner, "banner_$id")
+        } else {
+            usuario.bannerUrl
+        }
+
+        val usuarioAtualizado = usuario.copy(
+            fotoUrl = novaFotoUrl,
+            bannerUrl = novoBannerUrl
+        )
+
+        val salvo = usuarioRepository.save(usuarioAtualizado)
+        return toResponse(salvo)
+    }
+
+    @Transactional
     fun concederModerador(moderadorId: Long, alvoId: Long): UsuarioResponse {
         val moderador = usuarioRepository.findById(moderadorId).orElseThrow {
             IllegalArgumentException("Moderador solicitante não encontrado.")
@@ -93,6 +127,37 @@ class UsuarioService(
         return toResponse(salvo)
     }
 
+    private fun salvarImagem(arquivo: MultipartFile, prefixo: String): String {
+        val diretorioUpload = Paths.get("uploads", "perfis")
+        if (!Files.exists(diretorioUpload)) {
+            Files.createDirectories(diretorioUpload)
+        }
+
+        val extensao = arquivo.originalFilename
+            ?.substringAfterLast('.', "")
+            ?.takeIf { it.isNotBlank() }
+            ?: "jpg"
+
+        val nomeArquivo = "${prefixo}_${UUID.randomUUID()}.$extensao"
+        val destino = diretorioUpload.resolve(nomeArquivo)
+
+        arquivo.inputStream.use { input ->
+            Files.copy(input, destino, StandardCopyOption.REPLACE_EXISTING)
+        }
+
+        return "/uploads/perfis/$nomeArquivo"
+    }
+
+    private fun removerArquivoAntigo(urlRelativa: String?) {
+        if (urlRelativa.isNullOrBlank() || !urlRelativa.startsWith("/uploads/")) return
+        try {
+            val caminho = Paths.get(urlRelativa.removePrefix("/"))
+            Files.deleteIfExists(caminho)
+        } catch (_: Exception) {
+            // Ignora falha ao remover arquivo antigo para não bloquear a atualização
+        }
+    }
+
     private fun toResponse(usuario: Usuario) = UsuarioResponse(
         id = usuario.id,
         nome = usuario.nome,
@@ -101,6 +166,8 @@ class UsuarioService(
         curso = usuario.curso,
         campus = usuario.campus,
         bio = usuario.bio,
+        fotoUrl = usuario.fotoUrl,
+        bannerUrl = usuario.bannerUrl,
         role = usuario.role
     )
 }

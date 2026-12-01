@@ -30,6 +30,12 @@ data class Usuario(
     @Column(nullable = true, length = 150)
     val bio: String? = null,
 
+    @Column(nullable = true)
+    val fotoUrl: String? = null,
+
+    @Column(nullable = true)
+    val bannerUrl: String? = null,
+
     @Column(nullable = false)
     val role: String = "ALUNO"
 )

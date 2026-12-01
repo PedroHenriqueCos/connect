@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
-import { X, Save, Loader2, User, BookOpen, MapPin, AlignLeft } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { X, Save, Loader2, User, BookOpen, MapPin, AlignLeft, Camera, ImagePlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../services/api';
+import { api, getImagemUrl } from '../services/api';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -30,6 +30,8 @@ const CAMPI_UERJ = [
   'Outro Campus'
 ];
 
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
 export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   const { usuario, atualizarDadosUsuario } = useAuth();
 
@@ -40,6 +42,14 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   const [campusPersonalizado, setCampusPersonalizado] = useState('');
   const [bio, setBio] = useState('');
 
+  const [fotoArquivo, setFotoArquivo] = useState<File | null>(null);
+  const [bannerArquivo, setBannerArquivo] = useState<File | null>(null);
+  const [fotoPreview, setFotoPreview] = useState<string | undefined>(undefined);
+  const [bannerPreview, setBannerPreview] = useState<string | undefined>(undefined);
+
+  const fotoInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -48,6 +58,11 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
       setNome(usuario.nome || '');
       setBio(usuario.bio || '');
       setErro(null);
+
+      setFotoArquivo(null);
+      setBannerArquivo(null);
+      setFotoPreview(getImagemUrl(usuario.fotoUrl));
+      setBannerPreview(getImagemUrl(usuario.bannerUrl));
 
       // Verifica se o curso atual está na lista predefinida
       const cursoAtual = usuario.curso || 'Ciência da Computação';
@@ -71,7 +86,46 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
     }
   }, [isOpen, usuario]);
 
+  // Limpa URLs temporárias criadas com URL.createObjectURL
+  useEffect(() => {
+    return () => {
+      if (fotoPreview?.startsWith('blob:')) URL.revokeObjectURL(fotoPreview);
+      if (bannerPreview?.startsWith('blob:')) URL.revokeObjectURL(bannerPreview);
+    };
+  }, [fotoPreview, bannerPreview]);
+
   if (!isOpen || !usuario) return null;
+
+  const handleSelecionarImagem = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    tipo: 'foto' | 'banner'
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setErro('Por favor, selecione um arquivo de imagem válido (JPG, PNG ou WebP).');
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      setErro('A imagem deve ter no máximo 5 MB.');
+      return;
+    }
+
+    setErro(null);
+    const objectUrl = URL.createObjectURL(file);
+
+    if (tipo === 'foto') {
+      if (fotoPreview?.startsWith('blob:')) URL.revokeObjectURL(fotoPreview);
+      setFotoArquivo(file);
+      setFotoPreview(objectUrl);
+    } else {
+      if (bannerPreview?.startsWith('blob:')) URL.revokeObjectURL(bannerPreview);
+      setBannerArquivo(file);
+      setBannerPreview(objectUrl);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,17 +154,25 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
       setLoading(true);
       setErro(null);
 
-      const atualizado = await api.atualizarPerfil(usuario.id, {
+      let usuarioAtualizado = await api.atualizarPerfil(usuario.id, {
         nome: nome.trim(),
         curso: cursoFinal,
         campus: campusFinal,
         bio: bio.trim(),
       });
 
+      if (fotoArquivo || bannerArquivo) {
+        usuarioAtualizado = await api.atualizarImagensPerfil(
+          usuario.id,
+          fotoArquivo,
+          bannerArquivo
+        );
+      }
+
       atualizarDadosUsuario({
-        ...atualizado,
-        campus: atualizado.campus ?? campusFinal,
-        bio: atualizado.bio ?? bio.trim(),
+        ...usuarioAtualizado,
+        campus: usuarioAtualizado.campus ?? campusFinal,
+        bio: usuarioAtualizado.bio ?? bio.trim(),
       });
 
       onClose();
@@ -121,6 +183,8 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
       setLoading(false);
     }
   };
+
+  const inicialUsuario = (nome || usuario.nome || 'U').charAt(0).toUpperCase();
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
@@ -148,6 +212,82 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
               {erro}
             </div>
           )}
+
+          {/* Pré-visualização e Upload de Banner e Foto de Perfil */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-2">
+              Foto de Perfil e Banner:
+            </label>
+
+            <div className="relative rounded-2xl border border-slate-200 dark:border-zinc-700 overflow-hidden bg-slate-100 dark:bg-[#242424]">
+              {/* Área do Banner */}
+              <div
+                onClick={() => bannerInputRef.current?.click()}
+                className="relative h-28 w-full bg-gradient-to-r from-uerj-blue to-blue-800 dark:from-zinc-800 dark:to-zinc-900 cursor-pointer group overflow-hidden"
+              >
+                {bannerPreview && (
+                  <img
+                    src={bannerPreview}
+                    alt="Prévia do banner"
+                    className="w-full h-full object-cover"
+                  />
+                )}
+                <div className="absolute inset-0 bg-black/35 group-hover:bg-black/50 transition-colors flex items-center justify-center">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/60 text-white text-[11px] font-semibold backdrop-blur-sm border border-white/15">
+                    <ImagePlus className="h-3.5 w-3.5 text-uerj-yellow" />
+                    Alterar Banner
+                  </span>
+                </div>
+              </div>
+
+              {/* Área da Foto de Perfil (Avatar) */}
+              <div className="px-4 pb-3 pt-1 flex items-end justify-between">
+                <div
+                  onClick={() => fotoInputRef.current?.click()}
+                  className="relative -mt-10 h-16 w-16 rounded-2xl border-4 border-white dark:border-[#242424] bg-uerj-blue dark:bg-zinc-800 shadow-md cursor-pointer group overflow-hidden flex items-center justify-center"
+                >
+                  {fotoPreview ? (
+                    <img
+                      src={fotoPreview}
+                      alt="Prévia da foto de perfil"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-lg font-extrabold text-white dark:text-yellow-400">
+                      {inicialUsuario}
+                    </span>
+                  )}
+
+                  <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <Camera className="h-4 w-4 text-white" />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => fotoInputRef.current?.click()}
+                  className="text-[11px] font-semibold text-uerj-blue dark:text-yellow-400 hover:underline cursor-pointer"
+                >
+                  Alterar foto de perfil
+                </button>
+              </div>
+            </div>
+
+            <input
+              ref={fotoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => handleSelecionarImagem(e, 'foto')}
+              className="hidden"
+            />
+            <input
+              ref={bannerInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => handleSelecionarImagem(e, 'banner')}
+              className="hidden"
+            />
+          </div>
 
           {/* Nome */}
           <div>
