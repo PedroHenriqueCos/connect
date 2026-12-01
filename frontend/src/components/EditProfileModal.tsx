@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X, Save, Loader2, User, BookOpen } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, Save, Loader2, User, BookOpen, MapPin, AlignLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 
@@ -18,20 +18,81 @@ const CURSOS_UERJ = [
   'Outro Curso'
 ];
 
+const CAMPI_UERJ = [
+  'Zona Oeste (Campo Grande)',
+  'Maracanã',
+  'Duque de Caxias (FEBF)',
+  'São Gonçalo (FFP)',
+  'Nova Friburgo (IPRJ)',
+  'Resende (FAT)',
+  'Petrópolis',
+  'Teresópolis',
+  'Outro Campus'
+];
+
 export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   const { usuario, atualizarDadosUsuario } = useAuth();
 
-  const [nome, setNome] = useState(usuario?.nome || '');
-  const [curso, setCurso] = useState(usuario?.curso || 'Ciência da Computação');
+  const [nome, setNome] = useState('');
+  const [cursoSelecionado, setCursoSelecionado] = useState('Ciência da Computação');
+  const [cursoPersonalizado, setCursoPersonalizado] = useState('');
+  const [campusSelecionado, setCampusSelecionado] = useState('Zona Oeste (Campo Grande)');
+  const [campusPersonalizado, setCampusPersonalizado] = useState('');
+  const [bio, setBio] = useState('');
+
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen && usuario) {
+      setNome(usuario.nome || '');
+      setBio(usuario.bio || '');
+      setErro(null);
+
+      // Verifica se o curso atual está na lista predefinida
+      const cursoAtual = usuario.curso || 'Ciência da Computação';
+      if (CURSOS_UERJ.includes(cursoAtual) && cursoAtual !== 'Outro Curso') {
+        setCursoSelecionado(cursoAtual);
+        setCursoPersonalizado('');
+      } else {
+        setCursoSelecionado('Outro Curso');
+        setCursoPersonalizado(cursoAtual === 'Outro Curso' ? '' : cursoAtual);
+      }
+
+      // Verifica se o campus atual está na lista predefinida
+      const campusAtual = usuario.campus || 'Zona Oeste (Campo Grande)';
+      if (CAMPI_UERJ.includes(campusAtual) && campusAtual !== 'Outro Campus') {
+        setCampusSelecionado(campusAtual);
+        setCampusPersonalizado('');
+      } else {
+        setCampusSelecionado('Outro Campus');
+        setCampusPersonalizado(campusAtual === 'Outro Campus' ? '' : campusAtual);
+      }
+    }
+  }, [isOpen, usuario]);
 
   if (!isOpen || !usuario) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const cursoFinal =
+      cursoSelecionado === 'Outro Curso' ? cursoPersonalizado.trim() : cursoSelecionado;
+    const campusFinal =
+      campusSelecionado === 'Outro Campus' ? campusPersonalizado.trim() : campusSelecionado;
+
     if (!nome.trim()) {
       setErro('O nome não pode ficar vazio.');
+      return;
+    }
+
+    if (cursoSelecionado === 'Outro Curso' && !cursoFinal) {
+      setErro('Por favor, digite o nome do seu curso.');
+      return;
+    }
+
+    if (campusSelecionado === 'Outro Campus' && !campusFinal) {
+      setErro('Por favor, informe o seu campus.');
       return;
     }
 
@@ -41,10 +102,17 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
 
       const atualizado = await api.atualizarPerfil(usuario.id, {
         nome: nome.trim(),
-        curso: curso.trim(),
+        curso: cursoFinal,
+        campus: campusFinal,
+        bio: bio.trim(),
       });
 
-      atualizarDadosUsuario(atualizado);
+      atualizarDadosUsuario({
+        ...atualizado,
+        campus: atualizado.campus ?? campusFinal,
+        bio: atualizado.bio ?? bio.trim(),
+      });
+
       onClose();
     } catch (err) {
       console.error(err);
@@ -65,6 +133,7 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
             <h2 className="text-base font-bold">Editar Perfil • Connect UERJ</h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 dark:bg-zinc-800 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
           >
@@ -95,13 +164,13 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
           </div>
 
           {/* Curso */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1.5 flex items-center gap-1">
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 flex items-center gap-1">
               <BookOpen className="h-3.5 w-3.5 text-uerj-blue dark:text-yellow-400" /> Curso:
             </label>
             <select
-              value={curso}
-              onChange={(e) => setCurso(e.target.value)}
+              value={cursoSelecionado}
+              onChange={(e) => setCursoSelecionado(e.target.value)}
               className="w-full bg-slate-50 dark:bg-[#242424] border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400 cursor-pointer transition-all"
             >
               {CURSOS_UERJ.map((c) => (
@@ -110,13 +179,64 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
                 </option>
               ))}
             </select>
+
+            {cursoSelecionado === 'Outro Curso' && (
+              <input
+                type="text"
+                value={cursoPersonalizado}
+                onChange={(e) => setCursoPersonalizado(e.target.value)}
+                placeholder="Digite o nome do seu curso..."
+                className="w-full bg-slate-50 dark:bg-[#242424] border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400 transition-all"
+              />
+            )}
           </div>
 
-          {/* Matrícula e E-mail (somente leitura para integridade) */}
-          <div className="bg-slate-50 dark:bg-[#242424] border border-slate-100 dark:border-zinc-700/60 p-3.5 rounded-2xl space-y-1.5 text-xs text-slate-500 dark:text-zinc-400">
-            <p className="font-semibold text-slate-700 dark:text-zinc-200">Dados Institucionais (Não alteráveis):</p>
-            <p><strong>E-mail:</strong> {usuario.email}</p>
-            <p><strong>Matrícula:</strong> {usuario.matricula}</p>
+          {/* Campus */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 flex items-center gap-1">
+              <MapPin className="h-3.5 w-3.5 text-uerj-blue dark:text-yellow-400" /> Campus:
+            </label>
+            <select
+              value={campusSelecionado}
+              onChange={(e) => setCampusSelecionado(e.target.value)}
+              className="w-full bg-slate-50 dark:bg-[#242424] border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400 cursor-pointer transition-all"
+            >
+              {CAMPI_UERJ.map((camp) => (
+                <option key={camp} value={camp} className="bg-white dark:bg-[#242424] text-slate-900 dark:text-zinc-100">
+                  {camp}
+                </option>
+              ))}
+            </select>
+
+            {campusSelecionado === 'Outro Campus' && (
+              <input
+                type="text"
+                value={campusPersonalizado}
+                onChange={(e) => setCampusPersonalizado(e.target.value)}
+                placeholder="Digite o nome do campus..."
+                className="w-full bg-slate-50 dark:bg-[#242424] border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400 transition-all"
+              />
+            )}
+          </div>
+
+          {/* Bio estilo Instagram */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-bold text-slate-700 dark:text-zinc-200 flex items-center gap-1">
+                <AlignLeft className="h-3.5 w-3.5 text-uerj-blue dark:text-yellow-400" /> Bio:
+              </label>
+              <span className="text-[11px] text-slate-400 dark:text-zinc-500">
+                {bio.length}/150
+              </span>
+            </div>
+            <textarea
+              rows={4}
+              maxLength={150}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder={"Escreva uma bio sobre você...\nEx: ✨ Ciência da Computação • 4º período\n💻 Dev Backend | ☕ Café"}
+              className="w-full bg-slate-50 dark:bg-[#242424] border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400 resize-none leading-relaxed transition-all"
+            />
           </div>
 
           {/* Botões */}

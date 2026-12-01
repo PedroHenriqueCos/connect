@@ -65,7 +65,9 @@ class UsuarioService(
 
         val usuarioAtualizado = usuario.copy(
             nome = request.nome.trim(),
-            curso = request.curso.trim()
+            curso = request.curso.trim(),
+            campus = request.campus?.trim()?.takeIf { it.isNotEmpty() },
+            bio = request.bio?.trim()?.takeIf { it.isNotEmpty() }
         )
 
         val salvo = usuarioRepository.save(usuarioAtualizado)
@@ -97,6 +99,8 @@ class UsuarioService(
         email = usuario.email,
         matricula = usuario.matricula,
         curso = usuario.curso,
+        campus = usuario.campus,
+        bio = usuario.bio,
         role = usuario.role
     )
 }

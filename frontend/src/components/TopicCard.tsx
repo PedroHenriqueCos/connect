@@ -185,7 +185,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
   };
 
   return (
-   <article className="bg-white dark:bg-[#1E1E1E] rounded-2xl p-6 shadow-sm border-2 border-uerj-blue/30 hover:border-uerj-blue dark:border-uerj-blue/40 dark:hover:border-uerj-blue transition-all space-y-4">
+   <article className="bg-white dark:bg-[#1E1E1E] rounded-2xl p-6 shadow-sm border-2 border-uerj-blue/30 hover:border-uerj-blue dark:border-zinc-700 dark:hover:border-yellow-400 transition-all space-y-4">
       {/* Cabeçalho */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">

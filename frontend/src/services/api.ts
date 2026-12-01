@@ -36,6 +36,8 @@ export interface CriarComentarioPayload {
 export interface AtualizarPerfilPayload {
   nome: string;
   curso: string;
+  campus?: string;
+  bio?: string;
 }
 
 export interface RefeicaoData {
@@ -74,6 +76,8 @@ export interface Usuario {
   email: string;
   matricula: string;
   curso: string;
+  campus?: string;
+  bio?: string;
   role?: string;
 }
 

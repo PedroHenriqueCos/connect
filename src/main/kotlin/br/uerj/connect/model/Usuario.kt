@@ -24,6 +24,12 @@ data class Usuario(
     @Column(nullable = false)
     val curso: String,
 
+    @Column(nullable = true)
+    val campus: String? = null,
+
+    @Column(nullable = true, length = 150)
+    val bio: String? = null,
+
     @Column(nullable = false)
     val role: String = "ALUNO"
 )

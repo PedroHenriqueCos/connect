@@ -31,6 +31,8 @@ export function Profile({ onBackToFeed }: ProfileProps) {
 
   const nomeExibicao = usuario?.nome || 'Aluno Convidado';
   const cursoExibicao = usuario?.curso || 'Graduação UERJ';
+  const campusExibicao = usuario?.campus?.trim();
+  const bioExibicao = usuario?.bio?.trim();
   const matriculaExibicao = usuario?.matricula || 'Não informada';
   const primeiraLetra = nomeExibicao.trim().charAt(0).toUpperCase() || 'U';
 
@@ -137,7 +139,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
               <h2 className="text-xl font-bold text-slate-900 dark:text-zinc-100">{nomeExibicao}</h2>
               <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1">
@@ -146,9 +148,12 @@ export function Profile({ onBackToFeed }: ProfileProps) {
               </span>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-zinc-300 max-w-2xl leading-relaxed">
-              Perfil acadêmico de {nomeExibicao}, estudante de {cursoExibicao} conectado na plataforma Connect UERJ.
-            </p>
+            {/* Bio personalizada estilo Instagram */}
+            {bioExibicao && (
+              <p className="text-xs text-slate-700 dark:text-zinc-200 max-w-2xl leading-relaxed whitespace-pre-line">
+                {bioExibicao}
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center gap-4 pt-2 text-xs text-slate-500 dark:text-zinc-400 border-t border-slate-100 dark:border-[#2F2F2F]">
               <span className="flex items-center gap-1.5">
@@ -157,7 +162,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
               </span>
               <span className="flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />
-                UERJ
+                {campusExibicao ? `UERJ - ${campusExibicao}` : 'UERJ'}
               </span>
               <span className="flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />

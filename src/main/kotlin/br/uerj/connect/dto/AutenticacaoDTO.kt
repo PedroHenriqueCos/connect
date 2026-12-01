@@ -22,5 +22,7 @@ data class UsuarioResponse(
     val email: String,
     val matricula: String,
     val curso: String,
+    val campus: String? = null,
+    val bio: String? = null,
     val role: String
 )
