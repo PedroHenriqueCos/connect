@@ -6,7 +6,6 @@ import {
   MapPin, 
   Calendar, 
   Edit2,
-  Heart,
   Loader2
 } from 'lucide-react';
 import { TopicCard } from './TopicCard';
@@ -119,7 +118,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
         {/* Informações do Usuário */}
         <div className="px-6 sm:px-8 pb-8 pt-0 relative">
           
-          {/* Avatar & Badges */}
+          {/* Avatar & Selo de Moderador */}
           <div className="-mt-14 mb-4 flex items-end justify-between relative z-10">
             <div className="w-24 h-24 rounded-2xl bg-uerj-blue dark:bg-zinc-800 text-white dark:text-yellow-400 text-3xl font-black flex items-center justify-center border-4 border-white dark:border-[#1E1E1E] shadow-md uppercase overflow-hidden">
               {fotoUrl ? (
@@ -133,31 +132,20 @@ export function Profile({ onBackToFeed }: ProfileProps) {
               )}
             </div>
             
-            <div className="flex items-center gap-2.5">
-              
-              {/* Selo de Perfil (Moderador ou Aluno Conectado) */}
-              <div className={`flex items-center gap-2 text-white border pl-2 pr-3 py-1 rounded-2xl shadow-sm ${
-                isModerador 
-                  ? 'bg-uerj-blue border-uerj-yellow/40 dark:bg-zinc-800 dark:border-yellow-400/50 dark:text-yellow-400' 
-                  : 'bg-uerj-blue border-blue-400/30 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200'
-              }`}>
-                <img 
-                  src={mascoteModImg} 
-                  alt="Mascote UERJ" 
-                  className="w-5 h-5 object-contain scale-125"
-                />
-                <span className="text-xs font-bold tracking-tight">
-                  {isModerador ? 'Moderador' : 'Aluno Conectado'}
-                </span>
+            {isModerador && (
+              <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 text-white border pl-2 pr-3 py-1 rounded-2xl shadow-sm bg-uerj-blue border-uerj-yellow/40 dark:bg-zinc-800 dark:border-yellow-400/50 dark:text-yellow-400">
+                  <img 
+                    src={mascoteModImg} 
+                    alt="Mascote Moderador UERJ" 
+                    className="w-5 h-5 object-contain scale-125"
+                  />
+                  <span className="text-xs font-bold tracking-tight">
+                    Moderador
+                  </span>
+                </div>
               </div>
-
-              {/* Badge de Reconhecimento */}
-              <span className="flex items-center gap-1.5 text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20 px-3 py-1 rounded-2xl shadow-xs">
-                <Heart className="h-3.5 w-3.5 text-rose-500 fill-rose-500" />
-                <span>0 Curtidas</span>
-              </span>
-
-            </div>
+            )}
           </div>
 
           <div className="space-y-3">
