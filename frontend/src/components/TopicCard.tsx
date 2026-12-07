@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ThumbsUp, MessageSquare, Share2, Send, Loader2, Trash2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { ThumbsUp, MessageSquare, Bookmark, Send, Loader2, Trash2 } from 'lucide-react';
 import { api, type ComentarioResponse } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -18,6 +18,10 @@ export interface TopicProps {
 
 interface ExtendedTopicProps extends TopicProps {
   onDeleteTopic?: (id: string) => void;
+}
+
+export function getSavedTopicsKey(userId?: number): string {
+  return userId ? `@connect:saved_topics_${userId}` : '@connect:saved_topics';
 }
 
 export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProps; onDeleteTopic?: (id: string) => void }) {
@@ -48,6 +52,24 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
   });
   const [isVoting, setIsVoting] = useState(false);
 
+  // Salvos
+  const storageSavedKey = getSavedTopicsKey(usuario?.id);
+  const [isSaved, setIsSaved] = useState<boolean>(() => {
+    const savedTopics: string[] = JSON.parse(localStorage.getItem(storageSavedKey) || '[]');
+    return savedTopics.includes(String(id));
+  });
+
+  useEffect(() => {
+    const syncSavedState = () => {
+      const savedTopics: string[] = JSON.parse(localStorage.getItem(storageSavedKey) || '[]');
+      setIsSaved(savedTopics.includes(String(id)));
+    };
+
+    syncSavedState();
+    window.addEventListener('connect:saved-topics-changed', syncSavedState);
+    return () => window.removeEventListener('connect:saved-topics-changed', syncSavedState);
+  }, [id, storageSavedKey]);
+
   // Comentários
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState<ComentarioResponse[]>([]);
@@ -65,6 +87,26 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
   );
   const isModerator = Boolean(usuario && (usuario.role === 'MODERADOR' || usuario.role === 'ADMIN'));
   const canDeleteTopic = isAuthor || isModerator;
+
+  // Salvar / Remover dos salvos
+  const handleToggleSave = () => {
+    const savedTopics: string[] = JSON.parse(localStorage.getItem(storageSavedKey) || '[]');
+    const topicIdStr = String(id);
+    const nextSavedState = !isSaved;
+
+    if (nextSavedState) {
+      if (!savedTopics.includes(topicIdStr)) {
+        savedTopics.unshift(topicIdStr);
+      }
+    } else {
+      const idx = savedTopics.indexOf(topicIdStr);
+      if (idx > -1) savedTopics.splice(idx, 1);
+    }
+
+    localStorage.setItem(storageSavedKey, JSON.stringify(savedTopics));
+    setIsSaved(nextSavedState);
+    window.dispatchEvent(new Event('connect:saved-topics-changed'));
+  };
 
   // Curtir / Descurtir
   const handleVote = async () => {
@@ -159,6 +201,13 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
     try {
       setIsDeletingTopic(true);
       await api.deletarTopico(Number(id), usuario.id);
+
+      // Remove também da lista de salvos, se estiver lá
+      const savedTopics: string[] = JSON.parse(localStorage.getItem(storageSavedKey) || '[]');
+      const updatedSaved = savedTopics.filter((savedId) => savedId !== String(id));
+      localStorage.setItem(storageSavedKey, JSON.stringify(updatedSaved));
+      window.dispatchEvent(new Event('connect:saved-topics-changed'));
+
       if (onDeleteTopic) {
         onDeleteTopic(id);
       } else {
@@ -254,9 +303,23 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
           <span>{comments.length > 0 ? `${comments.length} respostas` : 'Comentários'}</span>
         </button>
 
-        <button className="flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-[#27272a] px-3 py-1.5 rounded-xl transition-colors cursor-pointer text-slate-600 dark:text-zinc-300">
-          <Share2 className="h-4 w-4" />
-          <span>Compartilhar</span>
+        <button
+          onClick={handleToggleSave}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+            isSaved
+              ? 'bg-amber-50 dark:bg-yellow-400/15 text-uerj-blue dark:text-yellow-400 font-bold'
+              : 'hover:bg-slate-50 dark:hover:bg-[#27272a] text-slate-600 dark:text-zinc-300'
+          }`}
+          title={isSaved ? 'Remover dos salvos' : 'Salvar publicação'}
+        >
+          <Bookmark
+            className={`h-4 w-4 ${
+              isSaved
+                ? 'fill-uerj-blue text-uerj-blue dark:fill-yellow-400 dark:text-yellow-400'
+                : ''
+            }`}
+          />
+          <span>{isSaved ? 'Salvo' : 'Salvar'}</span>
         </button>
       </div>
 

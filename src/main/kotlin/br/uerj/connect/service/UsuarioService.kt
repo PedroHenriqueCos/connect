@@ -6,6 +6,7 @@ import br.uerj.connect.dto.LoginRequest
 import br.uerj.connect.dto.UsuarioResponse
 import br.uerj.connect.model.Usuario
 import br.uerj.connect.repository.UsuarioRepository
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.multipart.MultipartFile
@@ -16,7 +17,9 @@ import java.util.UUID
 
 @Service
 class UsuarioService(
-    private val usuarioRepository: UsuarioRepository
+    private val usuarioRepository: UsuarioRepository,
+    @Value("\${app.upload.dir:uploads}")
+    private val uploadDir: String
 ) {
 
     @Transactional
@@ -128,10 +131,8 @@ class UsuarioService(
     }
 
     private fun salvarImagem(arquivo: MultipartFile, prefixo: String): String {
-        val diretorioUpload = Paths.get("uploads", "perfis")
-        if (!Files.exists(diretorioUpload)) {
-            Files.createDirectories(diretorioUpload)
-        }
+        val diretorioUpload = Paths.get(uploadDir, "perfis").toAbsolutePath().normalize()
+        Files.createDirectories(diretorioUpload)
 
         val extensao = arquivo.originalFilename
             ?.substringAfterLast('.', "")
@@ -151,7 +152,8 @@ class UsuarioService(
     private fun removerArquivoAntigo(urlRelativa: String?) {
         if (urlRelativa.isNullOrBlank() || !urlRelativa.startsWith("/uploads/")) return
         try {
-            val caminho = Paths.get(urlRelativa.removePrefix("/"))
+            val subCaminho = urlRelativa.removePrefix("/uploads/")
+            val caminho = Paths.get(uploadDir).toAbsolutePath().normalize().resolve(subCaminho)
             Files.deleteIfExists(caminho)
         } catch (_: Exception) {
             // Ignora falha ao remover arquivo antigo para não bloquear a atualização

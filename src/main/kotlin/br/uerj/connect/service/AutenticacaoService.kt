@@ -56,6 +56,10 @@ class AutenticacaoService(
         email = usuario.email,
         matricula = usuario.matricula,
         curso = usuario.curso,
+        campus = usuario.campus,
+        bio = usuario.bio,
+        fotoUrl = usuario.fotoUrl,
+        bannerUrl = usuario.bannerUrl,
         role = usuario.role
     )
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   BookOpen, 
   MessageSquare, 
@@ -8,7 +8,7 @@ import {
   Edit2,
   Loader2
 } from 'lucide-react';
-import { TopicCard } from './TopicCard';
+import { TopicCard, getSavedTopicsKey } from './TopicCard';
 import type { TopicProps } from './TopicCard';
 import { EditProfileModal } from './EditProfileModal';
 import mascoteModImg from '../assets/mascote_mod.png';
@@ -22,7 +22,9 @@ interface ProfileProps {
 export function Profile({ onBackToFeed }: ProfileProps) {
   const { usuario } = useAuth();
   const [activeTab, setActiveTab] = useState<'topics' | 'replies' | 'saved'>('topics');
+  const [todosTopicosAdaptados, setTodosTopicosAdaptados] = useState<TopicProps[]>([]);
   const [meusTopicos, setMeusTopicos] = useState<TopicProps[]>([]);
+  const [topicosSalvos, setTopicosSalvos] = useState<TopicProps[]>([]);
   const [carregandoTopicos, setCarregandoTopicos] = useState(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
@@ -37,10 +39,29 @@ export function Profile({ onBackToFeed }: ProfileProps) {
   const fotoUrl = getImagemUrl(usuario?.fotoUrl);
   const bannerUrl = getImagemUrl(usuario?.bannerUrl);
 
-  useEffect(() => {
-    async function carregarMeusTopicos() {
+  const sincronizarSalvos = useCallback(
+    (listaBase: TopicProps[]) => {
       if (!usuario) {
+        setTopicosSalvos([]);
+        return;
+      }
+      const key = getSavedTopicsKey(usuario.id);
+      const savedIds: string[] = JSON.parse(localStorage.getItem(key) || '[]');
+      const mapaTopicos = new Map(listaBase.map((t) => [t.id, t]));
+      const ordenados = savedIds
+        .map((id) => mapaTopicos.get(String(id)))
+        .filter((t): t is TopicProps => Boolean(t));
+      setTopicosSalvos(ordenados);
+    },
+    [usuario]
+  );
+
+  useEffect(() => {
+    async function carregarTopicosPerfil() {
+      if (!usuario) {
+        setTodosTopicosAdaptados([]);
         setMeusTopicos([]);
+        setTopicosSalvos([]);
         setCarregandoTopicos(false);
         return;
       }
@@ -49,15 +70,14 @@ export function Profile({ onBackToFeed }: ProfileProps) {
         setCarregandoTopicos(true);
         const todosTopicos = await api.getTopicos();
 
-        const filtrados = todosTopicos.filter(
-          (t: TopicoResponse) => t.nomeAutor.trim().toLowerCase() === usuario.nome.trim().toLowerCase()
-        );
-
-        const adaptados: TopicProps[] = filtrados.map((t: TopicoResponse) => ({
+        const adaptados: TopicProps[] = todosTopicos.map((t: TopicoResponse) => ({
           id: String(t.id),
           author: t.nomeAutor,
           authorId: t.autorId,
-          course: usuario.curso,
+          course:
+            t.nomeAutor.trim().toLowerCase() === usuario.nome.trim().toLowerCase()
+              ? usuario.curso
+              : 'UERJ',
           category: t.nomeCategoria,
           title: t.titulo,
           content: t.conteudo,
@@ -66,16 +86,38 @@ export function Profile({ onBackToFeed }: ProfileProps) {
           initialComments: []
         }));
 
-        setMeusTopicos(adaptados);
+        const criadosPorMim = adaptados.filter(
+          (t) => t.author.trim().toLowerCase() === usuario.nome.trim().toLowerCase()
+        );
+
+        setTodosTopicosAdaptados(adaptados);
+        setMeusTopicos(criadosPorMim);
+        sincronizarSalvos(adaptados);
       } catch (error) {
-        console.error('Erro ao carregar tópicos do usuário:', error);
+        console.error('Erro ao carregar tópicos do perfil:', error);
       } finally {
         setCarregandoTopicos(false);
       }
     }
 
-    carregarMeusTopicos();
-  }, [usuario]);
+    carregarTopicosPerfil();
+  }, [usuario, sincronizarSalvos]);
+
+  // Atualiza a lista de salvos imediatamente ao clicar em "Salvar / Salvo"
+  useEffect(() => {
+    const handleSavedChanged = () => {
+      sincronizarSalvos(todosTopicosAdaptados);
+    };
+
+    window.addEventListener('connect:saved-topics-changed', handleSavedChanged);
+    return () => window.removeEventListener('connect:saved-topics-changed', handleSavedChanged);
+  }, [todosTopicosAdaptados, sincronizarSalvos]);
+
+  const handleDeleteTopicFromProfile = (id: string) => {
+    setTodosTopicosAdaptados((prev) => prev.filter((t) => t.id !== id));
+    setMeusTopicos((prev) => prev.filter((t) => t.id !== id));
+    setTopicosSalvos((prev) => prev.filter((t) => t.id !== id));
+  };
 
   return (
     <div className="space-y-6">
@@ -219,7 +261,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
           }`}
         >
           <Bookmark className="h-4 w-4" />
-          <span>Salvos</span>
+          <span>Salvos ({topicosSalvos.length})</span>
         </button>
       </div>
 
@@ -233,7 +275,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
             </div>
           ) : meusTopicos.length > 0 ? (
             meusTopicos.map((topic) => (
-              <TopicCard key={topic.id} {...topic} />
+              <TopicCard key={topic.id} {...topic} onDeleteTopic={handleDeleteTopicFromProfile} />
             ))
           ) : (
             <div className="bg-white dark:bg-[#1E1E1E] p-8 rounded-2xl border border-slate-100 dark:border-[#2F2F2F] text-center text-xs text-slate-500 dark:text-zinc-400">
@@ -249,9 +291,20 @@ export function Profile({ onBackToFeed }: ProfileProps) {
         )}
 
         {activeTab === 'saved' && (
-          <div className="bg-white dark:bg-[#1E1E1E] p-8 rounded-2xl border border-slate-100 dark:border-[#2F2F2F] text-center text-xs text-slate-500 dark:text-zinc-400">
-            Nenhum item salvo no momento.
-          </div>
+          carregandoTopicos ? (
+            <div className="flex items-center justify-center p-8 bg-white dark:bg-[#1E1E1E] rounded-2xl border border-slate-100 dark:border-[#2F2F2F] text-slate-500 dark:text-zinc-400 gap-2 text-xs">
+              <Loader2 className="h-4 w-4 animate-spin text-uerj-blue dark:text-yellow-400" />
+              <span>Carregando publicações salvas...</span>
+            </div>
+          ) : topicosSalvos.length > 0 ? (
+            topicosSalvos.map((topic) => (
+              <TopicCard key={topic.id} {...topic} onDeleteTopic={handleDeleteTopicFromProfile} />
+            ))
+          ) : (
+            <div className="bg-white dark:bg-[#1E1E1E] p-8 rounded-2xl border border-slate-100 dark:border-[#2F2F2F] text-center text-xs text-slate-500 dark:text-zinc-400">
+              Nenhum item salvo no momento. Clique em "Salvar" em qualquer publicação do feed para guardá-la aqui.
+            </div>
+          )
         )}
       </div>
 
