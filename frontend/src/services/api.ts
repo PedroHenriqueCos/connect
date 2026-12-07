@@ -105,6 +105,22 @@ export interface LoginData {
   senha: string;
 }
 
+export interface AvisoResponse {
+  id: number;
+  titulo: string;
+  conteudo: string;
+  categoria: string;
+  autorNome: string;
+  dataCriacao: string;
+  dataAtualizacao?: string | null;
+}
+
+export interface AvisoPayload {
+  titulo: string;
+  conteudo: string;
+  categoria: string;
+}
+
 export const CATEGORY_MAP: Record<string, number> = {
   'Geral': 1,
   'Estágios & Vagas': 2,
@@ -281,6 +297,58 @@ export const api = {
       throw new Error('Falha ao salvar alterações da refeição');
     }
     return res.json();
+  },
+
+  // Listar todos os avisos
+  async getAvisos(): Promise<AvisoResponse[]> {
+    const res = await fetch(`${API_BASE_URL}/avisos`);
+    if (!res.ok) {
+      throw new Error('Falha ao carregar avisos.');
+    }
+    return res.json();
+  },
+
+  // Criar aviso (Moderador)
+  async criarAviso(solicitanteId: number, payload: AvisoPayload): Promise<AvisoResponse> {
+    const res = await fetch(`${API_BASE_URL}/avisos?solicitanteId=${solicitanteId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(err || 'Falha ao criar aviso.');
+    }
+    return res.json();
+  },
+
+  // Atualizar aviso (Moderador)
+  async atualizarAviso(id: number, solicitanteId: number, payload: AvisoPayload): Promise<AvisoResponse> {
+    const res = await fetch(`${API_BASE_URL}/avisos/${id}?solicitanteId=${solicitanteId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(err || 'Falha ao atualizar aviso.');
+    }
+    return res.json();
+  },
+
+  // Excluir aviso (Moderador)
+  async deletarAviso(id: number, solicitanteId: number): Promise<void> {
+    const res = await fetch(`${API_BASE_URL}/avisos/${id}?solicitanteId=${solicitanteId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(err || 'Falha ao excluir aviso.');
+    }
   },
 };
 

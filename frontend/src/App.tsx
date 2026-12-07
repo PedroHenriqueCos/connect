@@ -3,10 +3,11 @@ import { Header } from './components/Header';
 import { Feed } from './components/Feed';
 import { Profile } from './components/Profile';
 import { GuiaDisciplinas } from './components/GuiaDisciplinas';
+import { Avisos } from './components/Avisos';
 import { CreateTopicModal } from './components/CreateTopicModal';
 import { RuMenuModal } from './components/RuMenuModal';
 import type { TopicProps } from './components/TopicCard';
-import { api, CATEGORY_MAP, type TopicoResponse } from './services/api';
+import { api, CATEGORY_MAP, type TopicoResponse, type AvisoResponse } from './services/api';
 import { useAuth } from './context/AuthContext';
 import { Utensils, BookOpen, AlertCircle, Sparkles, MapPin, Loader2 } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
@@ -34,10 +35,11 @@ function mapResponseToTopicProps(t: TopicoResponse, cursoPadrao = 'UERJ'): Topic
 export function App() {
   const { usuario } = useAuth();
   const [topics, setTopics] = useState<TopicProps[]>([]);
+  const [avisosRecentes, setAvisosRecentes] = useState<AvisoResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [currentView, setCurrentView] = useState<'feed' | 'profile' | 'disciplines'>('feed');
+  const [currentView, setCurrentView] = useState<'feed' | 'profile' | 'disciplines' | 'avisos'>('feed');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isRuModalOpen, setIsRuModalOpen] = useState(false);
 
@@ -63,9 +65,26 @@ export function App() {
     }
   };
 
+  // Carrega os avisos mais recentes para a prévia na barra lateral
+  const carregarAvisosRecentes = async () => {
+    try {
+      const lista = await api.getAvisos();
+      setAvisosRecentes(lista.slice(0, 2));
+    } catch (err) {
+      console.error('Erro ao carregar prévia de avisos:', err);
+    }
+  };
+
   useEffect(() => {
     carregarTopicos();
   }, [usuario]);
+
+  // Atualiza a prévia da sidebar sempre que voltar para o feed
+  useEffect(() => {
+    if (currentView === 'feed') {
+      carregarAvisosRecentes();
+    }
+  }, [currentView]);
 
   // Remove o tópico do estado sem precisar recarregar a página inteira
   const handleDeleteTopicFromState = (id: string) => {
@@ -116,6 +135,10 @@ export function App() {
 
           {currentView === 'disciplines' && (
             <GuiaDisciplinas onBackToFeed={() => setCurrentView('feed')} />
+          )}
+
+          {currentView === 'avisos' && (
+            <Avisos onBackToFeed={() => setCurrentView('feed')} />
           )}
 
           {currentView === 'feed' && (
@@ -197,20 +220,47 @@ export function App() {
                 </div>
 
                 {/* 3. Avisos Institucionais */}
-                <div className="bg-gradient-to-br from-uerj-blue to-uerj-blue-dark text-white rounded-2xl p-5 shadow-sm border border-blue-900/20 space-y-4">
-                  <div className="flex items-center gap-2.5 text-uerj-yellow font-bold text-sm">
-                    <AlertCircle className="h-4 w-4" />
-                    <h3 className="text-white">Avisos • UERJ-ZO</h3>
+                <div
+                  onClick={() => setCurrentView('avisos')}
+                  className="bg-gradient-to-br from-uerj-blue to-uerj-blue-dark text-white rounded-2xl p-5 shadow-sm border border-blue-900/20 space-y-4 cursor-pointer hover:shadow-md hover:scale-[1.02] transition-all group select-none"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5 text-uerj-yellow font-bold text-sm">
+                      <AlertCircle className="h-4 w-4" />
+                      <h3 className="text-white">Avisos • UERJ-ZO</h3>
+                    </div>
                   </div>
+
                   <div className="space-y-3 text-xs">
-                    <div className="border-l-2 border-uerj-yellow pl-3 space-y-0.5">
-                      <p className="font-semibold text-white">Laboratórios de TI (FCEE)</p>
-                      <p className="text-blue-100 text-[11px]">Acesso liberado para projetos práticos e grupos de estudo.</p>
-                    </div>
-                    <div className="border-l-2 border-blue-300 pl-3 space-y-0.5">
-                      <p className="font-semibold text-white">Biblioteca Setorial ZO</p>
-                      <p className="text-blue-100 text-[11px]">Novos exemplares de Redes e Engenharia de Software disponíveis.</p>
-                    </div>
+                    {avisosRecentes.length > 0 ? (
+                      avisosRecentes.map((aviso, index) => (
+                        <div
+                          key={aviso.id}
+                          className={`border-l-2 ${
+                            index === 0 ? 'border-uerj-yellow' : 'border-blue-300'
+                          } pl-3 space-y-0.5`}
+                        >
+                          <p className="font-semibold text-white">{aviso.titulo}</p>
+                          <p className="text-blue-100 text-[11px] line-clamp-2">{aviso.conteudo}</p>
+                        </div>
+                      ))
+                    ) : (
+                      <>
+                        <div className="border-l-2 border-uerj-yellow pl-3 space-y-0.5">
+                          <p className="font-semibold text-white">Laboratórios de TI (FCEE)</p>
+                          <p className="text-blue-100 text-[11px]">Acesso liberado para projetos práticos e grupos de estudo.</p>
+                        </div>
+                        <div className="border-l-2 border-blue-300 pl-3 space-y-0.5">
+                          <p className="font-semibold text-white">Biblioteca Setorial ZO</p>
+                          <p className="text-blue-100 text-[11px]">Novos exemplares de Redes e Engenharia de Software disponíveis.</p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="text-xs font-semibold text-uerj-yellow group-hover:translate-x-1 transition-transform flex items-center gap-1 pt-1">
+                    <span>Ver mural completo de avisos</span>
+                    <span>→</span>
                   </div>
                 </div>
 
