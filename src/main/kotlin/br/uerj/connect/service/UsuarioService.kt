@@ -7,6 +7,7 @@ import br.uerj.connect.dto.UsuarioResponse
 import br.uerj.connect.model.Usuario
 import br.uerj.connect.repository.UsuarioRepository
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.multipart.MultipartFile
@@ -18,6 +19,7 @@ import java.util.UUID
 @Service
 class UsuarioService(
     private val usuarioRepository: UsuarioRepository,
+    private val passwordEncoder: PasswordEncoder,
     @Value("\${app.upload.dir:uploads}")
     private val uploadDir: String
 ) {
@@ -35,11 +37,14 @@ class UsuarioService(
         // O primeiro usuário cadastrado no banco se torna MODERADOR automaticamente; os demais entram como ALUNO
         val roleAtribuida = if (usuarioRepository.count() == 0L) "MODERADOR" else "ALUNO"
 
+        val hashGerado = passwordEncoder.encode(request.senha)
+            ?: throw IllegalStateException("Erro ao gerar o hash da senha.")
+
         val novoUsuario = Usuario(
             nome = request.nome,
             email = request.email,
             matricula = request.matricula,
-            senhaHash = request.senha,
+            senhaHash = hashGerado,
             curso = request.curso,
             role = roleAtribuida
         )
@@ -50,10 +55,10 @@ class UsuarioService(
 
     fun autenticar(request: LoginRequest): UsuarioResponse {
         val usuario = usuarioRepository.findByEmail(request.email)
-            .orElseThrow { IllegalArgumentException("Credenciais inválidas: usuário não encontrado.") }
+            .orElseThrow { IllegalArgumentException("Credenciais inválidas: e-mail ou senha incorretos.") }
 
-        if (usuario.senhaHash != request.senha) {
-            throw IllegalArgumentException("Credenciais inválidas: senha incorreta.")
+        if (!passwordEncoder.matches(request.senha, usuario.senhaHash)) {
+            throw IllegalArgumentException("Credenciais inválidas: e-mail ou senha incorretos.")
         }
 
         return toResponse(usuario)

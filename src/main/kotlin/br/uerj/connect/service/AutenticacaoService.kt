@@ -5,12 +5,14 @@ import br.uerj.connect.dto.LoginRequest
 import br.uerj.connect.dto.UsuarioResponse
 import br.uerj.connect.model.Usuario
 import br.uerj.connect.repository.UsuarioRepository
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class AutenticacaoService(
-    private val usuarioRepository: UsuarioRepository
+    private val usuarioRepository: UsuarioRepository,
+    private val passwordEncoder: PasswordEncoder
 ) {
 
     @Transactional
@@ -26,11 +28,14 @@ class AutenticacaoService(
         // Primeiro usuário cadastrado se torna MODERADOR; os demais entram como ALUNO
         val roleAtribuida = if (usuarioRepository.count() == 0L) "MODERADOR" else "ALUNO"
 
+        val hashGerado = passwordEncoder.encode(request.senha)
+            ?: throw IllegalStateException("Erro ao gerar o hash da senha.")
+
         val novoUsuario = Usuario(
             nome = request.nome,
             email = request.email,
             matricula = request.matricula,
-            senhaHash = request.senha,
+            senhaHash = hashGerado,
             curso = request.curso,
             role = roleAtribuida
         )
@@ -41,10 +46,10 @@ class AutenticacaoService(
 
     fun autenticar(request: LoginRequest): UsuarioResponse {
         val usuario = usuarioRepository.findByEmail(request.email)
-            .orElseThrow { IllegalArgumentException("Credenciais inválidas: usuário não encontrado.") }
+            .orElseThrow { IllegalArgumentException("Credenciais inválidas: e-mail ou senha incorretos.") }
 
-        if (usuario.senhaHash != request.senha) {
-            throw IllegalArgumentException("Credenciais inválidas: senha incorreta.")
+        if (!passwordEncoder.matches(request.senha, usuario.senhaHash)) {
+            throw IllegalArgumentException("Credenciais inválidas: e-mail ou senha incorretos.")
         }
 
         return toResponse(usuario)
