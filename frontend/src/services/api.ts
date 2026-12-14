@@ -129,6 +129,19 @@ export const CATEGORY_MAP: Record<string, number> = {
   'Avisos Acadêmicos': 5,
 };
 
+// Helper para extrair apenas o campo "message" do JSON de erro do Spring Boot
+async function extrairMensagemErro(response: Response, fallback: string): Promise<string> {
+  const texto = await response.text();
+  if (!texto) return fallback;
+
+  try {
+    const json = JSON.parse(texto);
+    return json.message || fallback;
+  } catch {
+    return texto;
+  }
+}
+
 export const api = {
   // Listar todos os tópicos
   async getTopicos(): Promise<TopicoResponse[]> {
@@ -198,8 +211,8 @@ export const api = {
       method: 'DELETE',
     });
     if (!response.ok) {
-      const err = await response.text();
-      throw new Error(err || `Erro ao deletar tópico: ${response.statusText}`);
+      const mensagem = await extrairMensagemErro(response, `Erro ao deletar tópico: ${response.statusText}`);
+      throw new Error(mensagem);
     }
   },
 
@@ -224,8 +237,8 @@ export const api = {
     });
 
     if (!response.ok) {
-      const errorMsg = await response.text();
-      throw new Error(errorMsg || 'Erro ao atualizar perfil.');
+      const mensagem = await extrairMensagemErro(response, 'Erro ao atualizar perfil.');
+      throw new Error(mensagem);
     }
     return response.json();
   },
@@ -246,8 +259,8 @@ export const api = {
     });
 
     if (!response.ok) {
-      const errorMsg = await response.text();
-      throw new Error(errorMsg || 'Erro ao enviar imagens do perfil.');
+      const mensagem = await extrairMensagemErro(response, 'Erro ao enviar imagens do perfil.');
+      throw new Error(mensagem);
     }
     return response.json();
   },
@@ -258,8 +271,8 @@ export const api = {
       method: 'PATCH',
     });
     if (!res.ok) {
-      const err = await res.text();
-      throw new Error(err || 'Falha ao conceder permissão de moderador');
+      const mensagem = await extrairMensagemErro(res, 'Falha ao conceder permissão de moderador');
+      throw new Error(mensagem);
     }
     return res.json();
   },
@@ -318,8 +331,8 @@ export const api = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const err = await res.text();
-      throw new Error(err || 'Falha ao criar aviso.');
+      const mensagem = await extrairMensagemErro(res, 'Falha ao criar aviso.');
+      throw new Error(mensagem);
     }
     return res.json();
   },
@@ -334,8 +347,8 @@ export const api = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const err = await res.text();
-      throw new Error(err || 'Falha ao atualizar aviso.');
+      const mensagem = await extrairMensagemErro(res, 'Falha ao atualizar aviso.');
+      throw new Error(mensagem);
     }
     return res.json();
   },
@@ -346,8 +359,8 @@ export const api = {
       method: 'DELETE',
     });
     if (!res.ok) {
-      const err = await res.text();
-      throw new Error(err || 'Falha ao excluir aviso.');
+      const mensagem = await extrairMensagemErro(res, 'Falha ao excluir aviso.');
+      throw new Error(mensagem);
     }
   },
 };
@@ -361,8 +374,8 @@ export async function cadastrarUsuario(dados: CadastroData): Promise<Usuario> {
   });
 
   if (!response.ok) {
-    const errorMsg = await response.text();
-    throw new Error(errorMsg || 'Erro ao realizar cadastro.');
+    const mensagem = await extrairMensagemErro(response, 'Erro ao realizar cadastro.');
+    throw new Error(mensagem);
   }
 
   return response.json();
@@ -376,8 +389,8 @@ export async function loginUsuario(dados: LoginData): Promise<Usuario> {
   });
 
   if (!response.ok) {
-    const errorMsg = await response.text();
-    throw new Error(errorMsg || 'E-mail ou senha incorretos.');
+    const mensagem = await extrairMensagemErro(response, 'E-mail ou senha incorretos.');
+    throw new Error(mensagem);
   }
 
   return response.json();

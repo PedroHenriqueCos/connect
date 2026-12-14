@@ -17,12 +17,15 @@ class AutenticacaoService(
 
     @Transactional
     fun cadastrar(request: CadastroUsuarioRequest): UsuarioResponse {
-        if (usuarioRepository.existsByEmail(request.email)) {
-            throw IllegalArgumentException("Já existe um usuário cadastrado com este e-mail.")
+        val emailNormalizado = request.email.trim().lowercase()
+        val matriculaNormalizada = request.matricula.trim()
+
+        if (usuarioRepository.existsByEmail(emailNormalizado)) {
+            throw IllegalArgumentException("O e-mail já está sendo utilizado.")
         }
 
-        if (usuarioRepository.existsByMatricula(request.matricula)) {
-            throw IllegalArgumentException("Já existe um usuário cadastrado com esta matrícula.")
+        if (usuarioRepository.existsByMatricula(matriculaNormalizada)) {
+            throw IllegalArgumentException("A matrícula já está sendo utilizada.")
         }
 
         // Primeiro usuário cadastrado se torna MODERADOR; os demais entram como ALUNO
@@ -32,11 +35,11 @@ class AutenticacaoService(
             ?: throw IllegalStateException("Erro ao gerar o hash da senha.")
 
         val novoUsuario = Usuario(
-            nome = request.nome,
-            email = request.email,
-            matricula = request.matricula,
+            nome = request.nome.trim(),
+            email = emailNormalizado,
+            matricula = matriculaNormalizada,
             senhaHash = hashGerado,
-            curso = request.curso,
+            curso = request.curso.trim(),
             role = roleAtribuida
         )
 
@@ -45,7 +48,9 @@ class AutenticacaoService(
     }
 
     fun autenticar(request: LoginRequest): UsuarioResponse {
-        val usuario = usuarioRepository.findByEmail(request.email)
+        val emailNormalizado = request.email.trim().lowercase()
+
+        val usuario = usuarioRepository.findByEmail(emailNormalizado)
             .orElseThrow { IllegalArgumentException("Credenciais inválidas: e-mail ou senha incorretos.") }
 
         if (!passwordEncoder.matches(request.senha, usuario.senhaHash)) {
