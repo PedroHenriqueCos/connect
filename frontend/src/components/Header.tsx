@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Search, Bell, Plus, User, LogIn, LogOut } from 'lucide-react';
+import { Search, Bell, Plus, User, LogIn, LogOut, X } from 'lucide-react';
 import logoImg from '../assets/logo.png';
 import { useAuth } from '../context/AuthContext';
 import { AuthModal } from './AuthModal';
@@ -9,9 +9,17 @@ interface HeaderProps {
   onOpenNewTopic: () => void;
   onOpenProfile: () => void;
   onGoToFeed: () => void;
+  searchQuery: string;
+  onSearchChange: (value: string) => void;
 }
 
-export function Header({ onOpenNewTopic, onOpenProfile, onGoToFeed }: HeaderProps) {
+export function Header({
+  onOpenNewTopic,
+  onOpenProfile,
+  onGoToFeed,
+  searchQuery,
+  onSearchChange,
+}: HeaderProps) {
   const { usuario, estaAutenticado, logout } = useAuth();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
@@ -21,6 +29,11 @@ export function Header({ onOpenNewTopic, onOpenProfile, onGoToFeed }: HeaderProp
       return;
     }
     onOpenNewTopic();
+  };
+
+  const handleInputBusca = (valor: string) => {
+    onSearchChange(valor);
+    onGoToFeed();
   };
 
   // Pega o primeiro nome para exibir de forma limpa na barra
@@ -49,9 +62,21 @@ export function Header({ onOpenNewTopic, onOpenProfile, onGoToFeed }: HeaderProp
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-blue-200 dark:text-zinc-400" />
               <input 
                 type="text" 
+                value={searchQuery}
+                onChange={(e) => handleInputBusca(e.target.value)}
                 placeholder="Pesquisar dúvidas, disciplinas, estágios..."
-                className="w-full bg-uerj-blue-dark/50 dark:bg-[#27272a]/70 border border-white/10 dark:border-zinc-700/60 text-white text-sm pl-10 pr-4 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-uerj-yellow/50 transition-all placeholder:text-blue-200/70 dark:placeholder:text-zinc-500"
+                className="w-full bg-uerj-blue-dark/50 dark:bg-[#27272a]/70 border border-white/10 dark:border-zinc-700/60 text-white text-sm pl-10 pr-9 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-uerj-yellow/50 transition-all placeholder:text-blue-200/70 dark:placeholder:text-zinc-500"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  title="Limpar pesquisa"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-blue-200 hover:text-white dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
 

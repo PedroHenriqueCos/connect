@@ -39,6 +39,7 @@ export function App() {
   const [avisosRecentes, setAvisosRecentes] = useState<AvisoResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [currentView, setCurrentView] = useState<'feed' | 'profile' | 'disciplines' | 'avisos'>('feed');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -88,6 +89,7 @@ export function App() {
       setCurrentView('feed');
       setTopics([]);
       setAvisosRecentes([]);
+      setSearchQuery('');
       setIsCreateModalOpen(false);
       setIsRuModalOpen(false);
     }
@@ -143,6 +145,8 @@ export function App() {
             onOpenNewTopic={() => setIsCreateModalOpen(true)}
             onOpenProfile={() => setCurrentView('profile')}
             onGoToFeed={() => setCurrentView('feed')}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
           />
 
           <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -179,7 +183,12 @@ export function App() {
                       </button>
                     </div>
                   ) : (
-                    <Feed topics={topics} onDeleteTopic={handleDeleteTopicFromState} />
+                    <Feed
+                      topics={topics}
+                      onDeleteTopic={handleDeleteTopicFromState}
+                      searchQuery={searchQuery}
+                      onSearchChange={setSearchQuery}
+                    />
                   )}
                 </div>
 
