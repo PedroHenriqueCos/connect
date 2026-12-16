@@ -70,6 +70,13 @@ class UsuarioService(
         return toResponse(usuario)
     }
 
+    fun listarTodosUsuarios(solicitanteId: Long): List<UsuarioResponse> {
+        validarModerador(solicitanteId)
+        return usuarioRepository.findAll()
+            .sortedBy { it.nome.lowercase() }
+            .map { toResponse(it) }
+    }
+
     @Transactional
     fun atualizarPerfil(id: Long, request: AtualizarUsuarioRequest): UsuarioResponse {
         val usuario = usuarioRepository.findById(id).orElseThrow {
@@ -118,13 +125,7 @@ class UsuarioService(
 
     @Transactional
     fun concederModerador(moderadorId: Long, alvoId: Long): UsuarioResponse {
-        val moderador = usuarioRepository.findById(moderadorId).orElseThrow {
-            IllegalArgumentException("Moderador solicitante não encontrado.")
-        }
-
-        if (moderador.role != "MODERADOR" && moderador.role != "ADMIN") {
-            throw IllegalStateException("Apenas moderadores podem conceder permissão de moderação.")
-        }
+        validarModerador(moderadorId)
 
         val alvo = usuarioRepository.findById(alvoId).orElseThrow {
             IllegalArgumentException("Usuário alvo não encontrado.")
@@ -133,6 +134,35 @@ class UsuarioService(
         val alvoAtualizado = alvo.copy(role = "MODERADOR")
         val salvo = usuarioRepository.save(alvoAtualizado)
         return toResponse(salvo)
+    }
+
+    @Transactional
+    fun revogarModerador(moderadorId: Long, alvoId: Long): UsuarioResponse {
+        validarModerador(moderadorId)
+
+        if (moderadorId == alvoId) {
+            throw IllegalArgumentException("Você não pode remover sua própria permissão de moderador.")
+        }
+
+        val alvo = usuarioRepository.findById(alvoId).orElseThrow {
+            IllegalArgumentException("Usuário alvo não encontrado.")
+        }
+
+        val alvoAtualizado = alvo.copy(role = "ALUNO")
+        val salvo = usuarioRepository.save(alvoAtualizado)
+        return toResponse(salvo)
+    }
+
+    private fun validarModerador(solicitanteId: Long): Usuario {
+        val solicitante = usuarioRepository.findById(solicitanteId).orElseThrow {
+            IllegalArgumentException("Moderador solicitante não encontrado.")
+        }
+
+        if (solicitante.role != "MODERADOR" && solicitante.role != "ADMIN") {
+            throw IllegalStateException("Apenas moderadores podem gerenciar permissões de usuários.")
+        }
+
+        return solicitante
     }
 
     private fun salvarImagem(arquivo: MultipartFile, prefixo: String): String {

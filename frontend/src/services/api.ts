@@ -277,6 +277,28 @@ export const api = {
     return res.json();
   },
 
+  // Listar todos os usuários (Apenas Moderadores)
+  async getUsuarios(solicitanteId: number): Promise<Usuario[]> {
+    const res = await fetch(`${API_BASE_URL}/usuarios?solicitanteId=${solicitanteId}`);
+    if (!res.ok) {
+      const mensagem = await extrairMensagemErro(res, 'Falha ao carregar lista de usuários.');
+      throw new Error(mensagem);
+    }
+    return res.json();
+  },
+
+  // Remover permissão de Moderador
+  async revogarModerador(alvoId: number, solicitanteId: number): Promise<Usuario> {
+    const res = await fetch(`${API_BASE_URL}/usuarios/${alvoId}/revogar-moderador?solicitanteId=${solicitanteId}`, {
+      method: 'PATCH',
+    });
+    if (!res.ok) {
+      const mensagem = await extrairMensagemErro(res, 'Falha ao remover permissão de moderador.');
+      throw new Error(mensagem);
+    }
+    return res.json();
+  },
+
   // Obter o cardápio da semana (RU)
   async getCardapioSemana(): Promise<DayMenuData[]> {
     const res = await fetch(`${API_BASE_URL}/ru/semana`);

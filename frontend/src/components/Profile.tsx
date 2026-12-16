@@ -6,14 +6,18 @@ import {
   MapPin, 
   Calendar, 
   Edit2,
-  Loader2
+  Loader2,
+  ShieldCheck,
+  Search,
+  UserCheck,
+  UserMinus
 } from 'lucide-react';
 import { TopicCard, getSavedTopicsKey } from './TopicCard';
 import type { TopicProps } from './TopicCard';
 import { EditProfileModal } from './EditProfileModal';
 import mascoteModImg from '../assets/mascote_mod.png';
 import { useAuth } from '../context/AuthContext';
-import { api, getImagemUrl, type TopicoResponse } from '../services/api';
+import { api, getImagemUrl, type TopicoResponse, type Usuario } from '../services/api';
 
 interface ProfileProps {
   onBackToFeed: () => void;
@@ -21,12 +25,19 @@ interface ProfileProps {
 
 export function Profile({ onBackToFeed }: ProfileProps) {
   const { usuario } = useAuth();
-  const [activeTab, setActiveTab] = useState<'topics' | 'replies' | 'saved'>('topics');
+  const [activeTab, setActiveTab] = useState<'topics' | 'replies' | 'saved' | 'admin'>('topics');
   const [todosTopicosAdaptados, setTodosTopicosAdaptados] = useState<TopicProps[]>([]);
   const [meusTopicos, setMeusTopicos] = useState<TopicProps[]>([]);
   const [topicosSalvos, setTopicosSalvos] = useState<TopicProps[]>([]);
   const [carregandoTopicos, setCarregandoTopicos] = useState(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+
+  // Estados do Painel Administrativo de Cargos
+  const [usuariosLista, setUsuariosLista] = useState<Usuario[]>([]);
+  const [carregandoUsuarios, setCarregandoUsuarios] = useState(false);
+  const [buscaUsuario, setBuscaUsuario] = useState('');
+  const [processandoUsuarioId, setProcessandoUsuarioId] = useState<number | null>(null);
+  const [feedbackCargo, setFeedbackCargo] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null);
 
   const isModerador = Boolean(usuario && (usuario.role === 'MODERADOR' || usuario.role === 'ADMIN'));
 
@@ -103,6 +114,27 @@ export function Profile({ onBackToFeed }: ProfileProps) {
     carregarTopicosPerfil();
   }, [usuario, sincronizarSalvos]);
 
+  // Carrega a lista de usuários cadastrados quando um moderador abre a aba de gestão
+  useEffect(() => {
+    async function carregarUsuariosAdmin() {
+      if (!usuario || !isModerador || activeTab !== 'admin') return;
+
+      try {
+        setCarregandoUsuarios(true);
+        setFeedbackCargo(null);
+        const lista = await api.getUsuarios(usuario.id);
+        setUsuariosLista(lista);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Erro ao carregar usuários.';
+        setFeedbackCargo({ tipo: 'erro', texto: msg });
+      } finally {
+        setCarregandoUsuarios(false);
+      }
+    }
+
+    carregarUsuariosAdmin();
+  }, [usuario, isModerador, activeTab]);
+
   // Atualiza a lista de salvos imediatamente ao clicar em "Salvar / Salvo"
   useEffect(() => {
     const handleSavedChanged = () => {
@@ -118,6 +150,50 @@ export function Profile({ onBackToFeed }: ProfileProps) {
     setMeusTopicos((prev) => prev.filter((t) => t.id !== id));
     setTopicosSalvos((prev) => prev.filter((t) => t.id !== id));
   };
+
+  const handleAlterarCargo = async (alvo: Usuario, promover: boolean) => {
+    if (!usuario) return;
+
+    try {
+      setProcessandoUsuarioId(alvo.id);
+      setFeedbackCargo(null);
+
+      const atualizado = promover
+        ? await api.promoverParaModerador(alvo.id, usuario.id)
+        : await api.revogarModerador(alvo.id, usuario.id);
+
+      setUsuariosLista((prev) =>
+        prev.map((u) => (u.id === atualizado.id ? atualizado : u))
+      );
+
+      setFeedbackCargo({
+        tipo: 'sucesso',
+        texto: promover
+          ? `${atualizado.nome} agora é Moderador(a) do Connect UERJ.`
+          : `Permissão de moderação removida de ${atualizado.nome}.`,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao atualizar cargo do usuário.';
+      setFeedbackCargo({ tipo: 'erro', texto: msg });
+    } finally {
+      setProcessandoUsuarioId(null);
+    }
+  };
+
+  const termoBuscaUsuario = buscaUsuario.trim().toLowerCase();
+  const usuariosFiltrados = usuariosLista.filter((u) => {
+    if (!termoBuscaUsuario) return true;
+    return (
+      u.nome.toLowerCase().includes(termoBuscaUsuario) ||
+      u.email.toLowerCase().includes(termoBuscaUsuario) ||
+      u.matricula.toLowerCase().includes(termoBuscaUsuario) ||
+      u.curso.toLowerCase().includes(termoBuscaUsuario)
+    );
+  });
+
+  const totalModeradores = usuariosLista.filter(
+    (u) => u.role === 'MODERADOR' || u.role === 'ADMIN'
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -199,7 +275,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
               </span>
             </div>
 
-            {/* Bio personalizada estilo Instagram */}
+            {/* Bio personalizada */}
             {bioExibicao && (
               <p className="text-xs text-slate-700 dark:text-zinc-200 max-w-2xl leading-relaxed whitespace-pre-line">
                 {bioExibicao}
@@ -227,10 +303,10 @@ export function Profile({ onBackToFeed }: ProfileProps) {
       </div>
 
       {/* Abas de Navegação */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-[#2F2F2F] pb-2">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 dark:border-[#2F2F2F] pb-2 scrollbar-none">
         <button
           onClick={() => setActiveTab('topics')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'topics'
               ? 'bg-uerj-blue text-white shadow-sm dark:bg-yellow-400 dark:text-zinc-950'
               : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-100 dark:bg-[#1E1E1E] dark:text-zinc-300 dark:hover:bg-[#27272a] dark:border-[#2F2F2F]'
@@ -242,7 +318,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
 
         <button
           onClick={() => setActiveTab('replies')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'replies'
               ? 'bg-uerj-blue text-white shadow-sm dark:bg-yellow-400 dark:text-zinc-950'
               : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-100 dark:bg-[#1E1E1E] dark:text-zinc-300 dark:hover:bg-[#27272a] dark:border-[#2F2F2F]'
@@ -254,7 +330,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
 
         <button
           onClick={() => setActiveTab('saved')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'saved'
               ? 'bg-uerj-blue text-white shadow-sm dark:bg-yellow-400 dark:text-zinc-950'
               : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-100 dark:bg-[#1E1E1E] dark:text-zinc-300 dark:hover:bg-[#27272a] dark:border-[#2F2F2F]'
@@ -263,6 +339,20 @@ export function Profile({ onBackToFeed }: ProfileProps) {
           <Bookmark className="h-4 w-4" />
           <span>Salvos ({topicosSalvos.length})</span>
         </button>
+
+        {isModerador && (
+          <button
+            onClick={() => setActiveTab('admin')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'admin'
+                ? 'bg-uerj-blue text-white shadow-sm dark:bg-yellow-400 dark:text-zinc-950'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-100 dark:bg-[#1E1E1E] dark:text-zinc-300 dark:hover:bg-[#27272a] dark:border-[#2F2F2F]'
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            <span>Gerenciar Cargos</span>
+          </button>
+        )}
       </div>
 
       {/* Conteúdo da Aba */}
@@ -305,6 +395,159 @@ export function Profile({ onBackToFeed }: ProfileProps) {
               Nenhum item salvo no momento. Clique em "Salvar" em qualquer publicação do feed para guardá-la aqui.
             </div>
           )
+        )}
+
+        {activeTab === 'admin' && isModerador && (
+          <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl border border-slate-100 dark:border-[#2F2F2F] p-6 space-y-5">
+            {/* Cabeçalho do Painel */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 dark:border-[#2F2F2F] pb-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-uerj-blue dark:text-yellow-400" />
+                  <span>Gerenciamento Administrativo de Usuários</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  Promova alunos verificados a Moderadores para auxiliar na gestão de avisos, cardápio do RU e tópicos.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 text-[11px] font-bold shrink-0">
+                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
+                  Total: {usuariosLista.length}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-yellow-400/15 text-uerj-blue dark:text-yellow-400">
+                  Moderadores: {totalModeradores}
+                </span>
+              </div>
+            </div>
+
+            {/* Feedback de Sucesso ou Erro */}
+            {feedbackCargo && (
+              <div
+                className={`rounded-xl px-4 py-3 text-xs font-medium border ${
+                  feedbackCargo.tipo === 'sucesso'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {feedbackCargo.texto}
+              </div>
+            )}
+
+            {/* Barra de Busca de Usuários */}
+            <div className="relative">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-zinc-500" />
+              <input
+                type="text"
+                value={buscaUsuario}
+                onChange={(e) => setBuscaUsuario(e.target.value)}
+                placeholder="Buscar por nome, matrícula, e-mail ou curso..."
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#242424] border border-slate-200 dark:border-zinc-700 pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400 transition-all"
+              />
+            </div>
+
+            {/* Lista de Usuários */}
+            {carregandoUsuarios ? (
+              <div className="flex items-center justify-center py-8 text-slate-500 dark:text-zinc-400 gap-2 text-xs">
+                <Loader2 className="h-4 w-4 animate-spin text-uerj-blue dark:text-yellow-400" />
+                <span>Carregando usuários cadastrados...</span>
+              </div>
+            ) : usuariosFiltrados.length > 0 ? (
+              <div className="divide-y divide-slate-100 dark:divide-[#2F2F2F]">
+                {usuariosFiltrados.map((item) => {
+                  const ehMod = item.role === 'MODERADOR' || item.role === 'ADMIN';
+                  const ehProprioUsuario = item.id === usuario?.id;
+                  const avatarItem = getImagemUrl(item.fotoUrl);
+                  const inicialItem = item.nome.trim().charAt(0).toUpperCase() || 'U';
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-uerj-blue dark:bg-zinc-800 text-white dark:text-yellow-400 font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden">
+                          {avatarItem ? (
+                            <img src={avatarItem} alt={item.nome} className="w-full h-full object-cover" />
+                          ) : (
+                            inicialItem
+                          )}
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
+                              {item.nome}
+                            </span>
+
+                            {ehMod ? (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-uerj-blue text-white dark:bg-yellow-400/20 dark:text-yellow-400">
+                                MODERADOR
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
+                                ALUNO
+                              </span>
+                            )}
+
+                            {ehProprioUsuario && (
+                              <span className="text-[10px] font-semibold text-slate-400 dark:text-zinc-500">
+                                (Você)
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                            {item.curso} • Matrícula: {item.matricula} • {item.email}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 self-end sm:self-center">
+                        {ehProprioUsuario ? (
+                          <span className="text-[11px] font-semibold text-slate-400 dark:text-zinc-500 px-3 py-1.5">
+                            Sessão atual
+                          </span>
+                        ) : ehMod ? (
+                          <button
+                            type="button"
+                            disabled={processandoUsuarioId === item.id}
+                            onClick={() => handleAlterarCargo(item, false)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 transition-colors cursor-pointer"
+                          >
+                            {processandoUsuarioId === item.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <UserMinus className="h-3.5 w-3.5" />
+                            )}
+                            <span>Remover Moderação</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={processandoUsuarioId === item.id}
+                            onClick={() => handleAlterarCargo(item, true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-uerj-blue hover:bg-uerj-blue-dark dark:bg-yellow-400 dark:hover:bg-yellow-300 text-white dark:text-zinc-950 disabled:opacity-50 transition-colors cursor-pointer"
+                          >
+                            {processandoUsuarioId === item.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <UserCheck className="h-3.5 w-3.5" />
+                            )}
+                            <span>Promover a Moderador</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-center py-6 text-xs text-slate-500 dark:text-zinc-400">
+                Nenhum usuário encontrado para "{buscaUsuario.trim()}".
+              </div>
+            )}
+          </div>
         )}
       </div>
 

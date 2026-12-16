@@ -19,6 +19,15 @@ class UsuarioController(
     private val usuarioService: UsuarioService
 ) {
 
+    @Operation(summary = "Listar todos os usuários cadastrados (Apenas Moderadores)")
+    @GetMapping
+    fun listarUsuarios(
+        @RequestParam solicitanteId: Long
+    ): ResponseEntity<List<UsuarioResponse>> {
+        val usuarios = usuarioService.listarTodosUsuarios(solicitanteId)
+        return ResponseEntity.ok(usuarios)
+    }
+
     @Operation(summary = "Atualizar informações do perfil do aluno")
     @PutMapping("/{id}")
     fun atualizarPerfil(
@@ -48,5 +57,15 @@ class UsuarioController(
     ): ResponseEntity<UsuarioResponse> {
         val promovido = usuarioService.concederModerador(solicitanteId, id)
         return ResponseEntity.ok(promovido)
+    }
+
+    @Operation(summary = "Remover permissão de Moderador (Requer ID do moderador solicitante)")
+    @PatchMapping("/{id}/revogar-moderador")
+    fun revogarModerador(
+        @PathVariable id: Long,
+        @RequestParam solicitanteId: Long
+    ): ResponseEntity<UsuarioResponse> {
+        val rebaixado = usuarioService.revogarModerador(solicitanteId, id)
+        return ResponseEntity.ok(rebaixado)
     }
 }
