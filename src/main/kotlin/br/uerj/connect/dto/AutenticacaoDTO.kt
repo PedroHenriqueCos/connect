@@ -2,6 +2,7 @@ package br.uerj.connect.dto
 
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Size
 
 data class CadastroUsuarioRequest(
     @field:NotBlank val nome: String,
@@ -9,6 +10,11 @@ data class CadastroUsuarioRequest(
     @field:NotBlank val matricula: String,
     @field:NotBlank val senha: String,
     @field:NotBlank val curso: String
+)
+
+data class ConfirmarCadastroRequest(
+    @field:Email @field:NotBlank val email: String,
+    @field:NotBlank @field:Size(min = 6, max = 6, message = "O código deve ter 6 dígitos.") val codigo: String
 )
 
 data class LoginRequest(

@@ -417,3 +417,38 @@ export async function loginUsuario(dados: LoginData): Promise<Usuario> {
 
   return response.json();
 }
+
+export interface ConfirmarCadastroData {
+  email: string;
+  codigo: string;
+}
+
+export async function solicitarCodigoCadastro(dados: CadastroData): Promise<{ mensagem: string }> {
+  const res = await fetch(`${API_BASE_URL}/auth/solicitar-codigo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados),
+  });
+
+  if (!res.ok) {
+    const mensagem = await extrairMensagemErro(res, 'Não foi possível enviar o código de verificação.');
+    throw new Error(mensagem);
+  }
+
+  return res.json();
+}
+
+export async function confirmarCadastroUsuario(dados: ConfirmarCadastroData): Promise<Usuario> {
+  const res = await fetch(`${API_BASE_URL}/auth/confirmar-cadastro`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados),
+  });
+
+  if (!res.ok) {
+    const mensagem = await extrairMensagemErro(res, 'Código inválido ou expirado.');
+    throw new Error(mensagem);
+  }
+
+  return res.json();
+}

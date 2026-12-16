@@ -1,5 +1,14 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { type Usuario, type LoginData, type CadastroData, loginUsuario, cadastrarUsuario } from '../services/api';
+import {
+  type Usuario,
+  type LoginData,
+  type CadastroData,
+  type ConfirmarCadastroData,
+  loginUsuario,
+  cadastrarUsuario,
+  solicitarCodigoCadastro as apiSolicitarCodigo,
+  confirmarCadastroUsuario,
+} from '../services/api';
 
 interface AuthContextType {
   usuario: Usuario | null;
@@ -7,6 +16,8 @@ interface AuthContextType {
   carregando: boolean;
   login: (dados: LoginData) => Promise<void>;
   cadastrar: (dados: CadastroData) => Promise<void>;
+  solicitarCodigoCadastro: (dados: CadastroData) => Promise<string>;
+  confirmarCadastro: (dados: ConfirmarCadastroData) => Promise<void>;
   atualizarDadosUsuario: (dados: Usuario) => void;
   logout: () => void;
 }
@@ -44,6 +55,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem(STORAGE_KEY, JSON.stringify(novoUsuario));
   };
 
+  const solicitarCodigoCadastro = async (dados: CadastroData): Promise<string> => {
+    const resposta = await apiSolicitarCodigo(dados);
+    return resposta.mensagem;
+  };
+
+  const confirmarCadastro = async (dados: ConfirmarCadastroData) => {
+    const novoUsuario = await confirmarCadastroUsuario(dados);
+    setUsuario(novoUsuario);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(novoUsuario));
+  };
+
   const atualizarDadosUsuario = (dados: Usuario) => {
     setUsuario(dados);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dados));
@@ -62,6 +84,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         carregando,
         login,
         cadastrar,
+        solicitarCodigoCadastro,
+        confirmarCadastro,
         atualizarDadosUsuario,
         logout,
       }}
