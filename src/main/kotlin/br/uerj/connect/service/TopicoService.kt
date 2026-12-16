@@ -4,6 +4,7 @@ import br.uerj.connect.dto.CriarTopicoRequest
 import br.uerj.connect.dto.TopicoResponse
 import br.uerj.connect.model.Topico
 import br.uerj.connect.repository.CategoriaRepository
+import br.uerj.connect.repository.ComentarioRepository
 import br.uerj.connect.repository.TopicoRepository
 import br.uerj.connect.repository.UsuarioRepository
 import org.springframework.stereotype.Service
@@ -13,7 +14,8 @@ import org.springframework.transaction.annotation.Transactional
 class TopicoService(
     private val topicoRepository: TopicoRepository,
     private val usuarioRepository: UsuarioRepository,
-    private val categoriaRepository: CategoriaRepository
+    private val categoriaRepository: CategoriaRepository,
+    private val comentarioRepository: ComentarioRepository
 ) {
 
     fun listarTodos(): List<TopicoResponse> {
@@ -64,6 +66,9 @@ class TopicoService(
         if (!isAutor && !isModerador) {
             throw IllegalStateException("Apenas o autor da postagem ou um moderador podem excluir este tópico.")
         }
+
+        // Remove primeiro todos os comentários vinculados ao tópico para evitar violação de chave estrangeira
+        comentarioRepository.deleteAllByTopicoId(id)
 
         topicoRepository.delete(topico)
     }
