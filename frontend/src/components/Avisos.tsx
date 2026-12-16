@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api, type AvisoResponse } from '../services/api';
+import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 
 interface AvisosProps {
   onBackToFeed: () => void;
@@ -44,7 +45,10 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
   const [categoria, setCategoria] = useState('Geral');
   const [conteudo, setConteudo] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [excluindoId, setExcluindoId] = useState<number | null>(null);
+
+  // Modal de confirmação de exclusão
+  const [avisoParaExcluir, setAvisoParaExcluir] = useState<AvisoResponse | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
 
   useEffect(() => {
     carregarAvisos();
@@ -130,20 +134,20 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
     }
   }
 
-  async function handleExcluir(id: number) {
-    if (!usuario || !isModerador) return;
-    if (!window.confirm('Tem certeza que deseja excluir este aviso?')) return;
+  async function confirmarExclusaoAviso() {
+    if (!usuario || !isModerador || !avisoParaExcluir) return;
 
     try {
-      setExcluindoId(id);
+      setExcluindo(true);
       setErro(null);
-      await api.deletarAviso(id, usuario.id);
-      setAvisos((prev) => prev.filter((item) => item.id !== id));
+      await api.deletarAviso(avisoParaExcluir.id, usuario.id);
+      setAvisos((prev) => prev.filter((item) => item.id !== avisoParaExcluir.id));
+      setAvisoParaExcluir(null);
     } catch (err) {
       console.error(err);
       setErro('Erro ao excluir o aviso.');
     } finally {
-      setExcluindoId(null);
+      setExcluindo(false);
     }
   }
 
@@ -339,16 +343,11 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
                       <Edit2 className="h-4 w-4" />
                     </button>
                     <button
-                      onClick={() => handleExcluir(aviso.id)}
-                      disabled={excluindoId === aviso.id}
+                      onClick={() => setAvisoParaExcluir(aviso)}
                       title="Excluir aviso"
-                      className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-zinc-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors cursor-pointer disabled:opacity-50"
+                      className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-zinc-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                     >
-                      {excluindoId === aviso.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-4 w-4" />
-                      )}
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 )}
@@ -357,6 +356,22 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
           ))}
         </div>
       )}
+
+      {/* Modal Estilizado de Exclusão de Aviso */}
+      <ConfirmDeleteModal
+        isOpen={avisoParaExcluir !== null}
+        badgeText="Ação de Moderação"
+        title="Excluir comunicado?"
+        description={
+          avisoParaExcluir
+            ? `Tem certeza de que deseja remover o aviso "${avisoParaExcluir.titulo}" do mural oficial? Essa ação não poderá ser desfeita.`
+            : ''
+        }
+        confirmLabel="Excluir aviso"
+        isLoading={excluindo}
+        onConfirm={confirmarExclusaoAviso}
+        onCancel={() => setAvisoParaExcluir(null)}
+      />
     </div>
   );
 }
