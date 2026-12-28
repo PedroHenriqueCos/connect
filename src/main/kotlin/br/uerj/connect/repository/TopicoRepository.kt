@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository
 @Repository
 interface TopicoRepository : JpaRepository<Topico, Long> {
     fun findByCategoriaIdOrderByDataCriacaoDesc(categoriaId: Long): List<Topico>
+    fun existsByCategoriaId(categoriaId: Long): Boolean
 
     // Traz autor e categoria na mesma consulta
     @EntityGraph(attributePaths = ["autor", "categoria"])

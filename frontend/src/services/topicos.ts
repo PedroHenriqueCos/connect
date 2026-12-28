@@ -1,9 +1,9 @@
 import type { TopicProps } from '../components/TopicCard';
-import { CATEGORY_MAP, type TopicoResponse } from './api';
+import type { TopicoResponse } from './api';
 
 export interface TopicFormData {
   title: string;
-  category: string;
+  categoryId: number | null;
   content: string;
   link: string;
 }
@@ -16,6 +16,8 @@ export function mapResponseToTopicProps(t: TopicoResponse): TopicProps {
     authorId: t.autorId,
     course: t.cursoAutor,
     category: t.nomeCategoria,
+    categoryId: t.categoriaId,
+    categoryColor: t.corCategoria,
     title: t.titulo,
     content: t.conteudo,
     link: t.link ?? undefined,
@@ -35,15 +37,14 @@ export function mapResponseToTopicProps(t: TopicoResponse): TopicProps {
 
 // Converte os dados do formulário para o formato aceito pela API
 export function mapFormToPayload(dados: TopicFormData) {
-  const categoriaId = CATEGORY_MAP[dados.category];
-  if (!categoriaId) {
+  if (dados.categoryId === null) {
     throw new Error('Selecione uma categoria.');
   }
 
   return {
     titulo: dados.title,
     conteudo: dados.content,
-    categoriaId,
+    categoriaId: dados.categoryId,
     link: dados.link || null
   };
 }

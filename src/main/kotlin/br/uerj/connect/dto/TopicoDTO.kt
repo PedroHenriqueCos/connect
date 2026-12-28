@@ -46,6 +46,8 @@ data class TopicoResponse(
     val votos: Int,
     val nomeAutor: String,
     val nomeCategoria: String,
+    val categoriaId: Long,
+    val corCategoria: String,
     val autorId: Long,
     val cursoAutor: String,
     val link: String? = null,

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ThumbsUp, MessageSquare, Bookmark, Send, Loader2, Trash2, Pencil, Link as LinkIcon } from 'lucide-react';
 import { api, type ComentarioResponse, type TopicoResponse } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useCategorias } from '../context/CategoriasContext';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { CreateTopicModal } from './CreateTopicModal';
 import { isLinkValido, mapFormToPayload, mapResponseToTopicProps, type TopicFormData } from '../services/topicos';
@@ -11,6 +12,8 @@ export interface TopicProps {
   author: string;
   course: string;
   category: string;
+  categoryId?: number;
+  categoryColor?: string;
   title: string;
   content: string;
   link?: string;
@@ -46,6 +49,7 @@ function paraPatch(topico: TopicoResponse): TopicPatch {
 
 export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProps; onDeleteTopic?: (id: string) => void }) {
   const { usuario } = useAuth();
+  const { categorias } = useCategorias();
 
   // Trata compatibilidade caso venha via `topic={...}` ou direto `{...topic}`
   const hasTopicProp = 'topic' in props && props.topic;
@@ -57,6 +61,8 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
     author = 'Usuário',
     course = 'Ciência da Computação (UERJ-ZO)',
     category = 'Geral',
+    categoryId,
+    categoryColor = '#64748B',
     title = '',
     content = '',
     link,
@@ -67,6 +73,11 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
     createdAt = '',
     authorId
   } = data || {};
+
+  // A lista de categorias tem o nome e a cor mais recentes; os dados do tópico servem de reserva
+  const categoriaAtual = categorias.find((c) => c.id === categoryId);
+  const nomeCategoria = categoriaAtual?.nome ?? category;
+  const corCategoria = categoriaAtual?.cor ?? categoryColor;
 
   // Curtidas e salvos (registrados no banco de dados, por usuário)
   const [likes, setLikes] = useState<number>(likesCount);
@@ -284,8 +295,12 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
         {/* Categoria */}
         <div>
-          <span className="inline-block bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-amber-200/60 dark:border-amber-500/20">
-            {category}
+          <span
+            className="inline-flex items-center gap-1.5 text-slate-700 dark:text-zinc-200 text-[11px] font-semibold px-2.5 py-1 rounded-full border"
+            style={{ backgroundColor: `${corCategoria}1A`, borderColor: `${corCategoria}66` }}
+          >
+            <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: corCategoria }} />
+            {nomeCategoria}
           </span>
         </div>
 
@@ -425,7 +440,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
           isOpen
           onClose={() => setIsEditOpen(false)}
           onSubmit={handleEditTopic}
-          initialData={{ title, category, content, link: link ?? '' }}
+          initialData={{ title, categoryId: categoryId ?? null, content, link: link ?? '' }}
         />
       )}
 

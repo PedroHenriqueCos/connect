@@ -17,6 +17,8 @@ export interface TopicoResponse {
   votos: number;
   nomeAutor: string;
   nomeCategoria: string;
+  categoriaId: number;
+  corCategoria: string;
   autorId: number;
   cursoAutor: string;
   link: string | null;
@@ -130,13 +132,14 @@ export interface AvisoPayload {
   categoria: string;
 }
 
-export const CATEGORY_MAP: Record<string, number> = {
-  'Geral': 1,
-  'Estágios & Vagas': 2,
-  'Restaurante (RU)': 3,
-  'Disciplinas': 4,
-  'Avisos Acadêmicos': 5,
-};
+export interface Categoria {
+  id: number;
+  nome: string;
+  descricao: string;
+  cor: string;
+}
+
+export type CategoriaPayload = Omit<Categoria, 'id'>;
 
 // Helper para extrair apenas o campo "message" do JSON de erro do Spring Boot
 async function extrairMensagemErro(response: Response, fallback: string): Promise<string> {
@@ -152,6 +155,45 @@ async function extrairMensagemErro(response: Response, fallback: string): Promis
 }
 
 export const api = {
+  // Listar as categorias do fórum
+  async getCategorias(): Promise<Categoria[]> {
+    const response = await fetch(`${API_BASE_URL}/categorias`);
+    if (!response.ok) {
+      throw new Error(`Erro ao buscar categorias: ${response.statusText}`);
+    }
+    return response.json();
+  },
+
+  // Criar uma categoria ou, quando o ID é informado, editar a existente (apenas moderadores)
+  async salvarCategoria(id: number | null, solicitanteId: number, payload: CategoriaPayload): Promise<Categoria> {
+    const caminho = id === null ? '/categorias' : `/categorias/${id}`;
+    const response = await fetch(`${API_BASE_URL}${caminho}?solicitanteId=${solicitanteId}`, {
+      method: id === null ? 'POST' : 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const mensagem = await extrairMensagemErro(response, 'Não foi possível salvar a categoria.');
+      throw new Error(mensagem);
+    }
+    return response.json();
+  },
+
+  // Excluir uma categoria sem tópicos (apenas moderadores)
+  async excluirCategoria(id: number, solicitanteId: number): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/categorias/${id}?solicitanteId=${solicitanteId}`, {
+      method: 'DELETE',
+    });
+
+    if (!response.ok) {
+      const mensagem = await extrairMensagemErro(response, 'Não foi possível excluir a categoria.');
+      throw new Error(mensagem);
+    }
+  },
+
   // Listar todos os tópicos
   async getTopicos(usuarioId: number): Promise<TopicoResponse[]> {
     const response = await fetch(`${API_BASE_URL}/topicos?usuarioId=${usuarioId}`);

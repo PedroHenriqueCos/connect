@@ -10,10 +10,12 @@ import {
   ShieldCheck,
   Search,
   UserCheck,
-  UserMinus
+  UserMinus,
+  Tags
 } from 'lucide-react';
 import { TopicCard, TOPIC_CHANGED_EVENT } from './TopicCard';
 import type { TopicPatch, TopicProps } from './TopicCard';
+import { CategoriasAdmin } from './CategoriasAdmin';
 import { EditProfileModal } from './EditProfileModal';
 import mascoteModImg from '../assets/mascote_mod.png';
 import { useAuth } from '../context/AuthContext';
@@ -26,7 +28,7 @@ interface ProfileProps {
 
 export function Profile({ onBackToFeed }: ProfileProps) {
   const { usuario } = useAuth();
-  const [activeTab, setActiveTab] = useState<'topics' | 'replies' | 'saved' | 'admin'>('topics');
+  const [activeTab, setActiveTab] = useState<'topics' | 'replies' | 'saved' | 'admin' | 'categories'>('topics');
   const [meusTopicos, setMeusTopicos] = useState<TopicProps[]>([]);
   const [topicosSalvos, setTopicosSalvos] = useState<TopicProps[]>([]);
   const [carregandoTopicos, setCarregandoTopicos] = useState(true);
@@ -334,6 +336,19 @@ export function Profile({ onBackToFeed }: ProfileProps) {
             <span>Gerenciar Cargos</span>
           </button>
         )}
+        {isModerador && (
+          <button
+            onClick={() => setActiveTab('categories')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              activeTab === 'categories'
+                ? 'bg-uerj-blue text-white shadow-sm dark:bg-yellow-400 dark:text-zinc-950'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-100 dark:bg-[#1E1E1E] dark:text-zinc-300 dark:hover:bg-[#27272a] dark:border-[#2F2F2F]'
+            }`}
+          >
+            <Tags className="h-4 w-4" />
+            <span>Categorias</span>
+          </button>
+        )}
       </div>
 
       {/* Conteúdo da Aba */}
@@ -377,6 +392,8 @@ export function Profile({ onBackToFeed }: ProfileProps) {
             </div>
           )
         )}
+
+        {activeTab === 'categories' && isModerador && <CategoriasAdmin />}
 
         {activeTab === 'admin' && isModerador && (
           <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl border border-slate-100 dark:border-[#2F2F2F] p-6 space-y-5">

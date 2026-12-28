@@ -21,6 +21,12 @@ class GlobalExceptionHandler {
             .status(HttpStatus.FORBIDDEN)
             .body(mapOf("message" to ex.message))
 
+    @ExceptionHandler(ConflitoException::class)
+    fun handleConflito(ex: ConflitoException) =
+        ResponseEntity
+            .status(HttpStatus.CONFLICT)
+            .body(mapOf("message" to ex.message))
+
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidationErrors(ex: MethodArgumentNotValidException) =
         ResponseEntity

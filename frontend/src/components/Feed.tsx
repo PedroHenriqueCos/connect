@@ -2,14 +2,7 @@ import { useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { TopicCard } from './TopicCard';
 import type { TopicProps } from './TopicCard';
-
-const CATEGORIES = [
-  'Em Alta',
-  'Geral',
-  'Estágios & Vagas',
-  'Restaurante (RU)',
-  'Disciplinas'
-];
+import { useCategorias } from '../context/CategoriasContext';
 
 function normalizarTexto(texto: string): string {
   return texto
@@ -32,20 +25,25 @@ export function Feed({
   searchQuery = '',
   onSearchChange,
 }: FeedProps) {
-  const [selectedCategory, setSelectedCategory] = useState('Em Alta');
+  const { categorias } = useCategorias();
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  // Sem categoria escolhida (ou se ela foi excluída), o filtro ativo é "Em Alta", que mostra todos os tópicos
+  const selectedCategory = categorias.find((c) => c.id === selectedId);
+  const filtros = [{ id: null, nome: 'Em Alta', cor: null }, ...categorias];
 
   const termoBusca = normalizarTexto(searchQuery);
 
   const filteredTopics = topics.filter((topic) => {
     const matchesCategory =
-      selectedCategory === 'Em Alta' ||
-      topic.category.toLowerCase() === selectedCategory.toLowerCase();
+      !selectedCategory || topic.categoryId === selectedCategory.id;
 
     if (!matchesCategory) return false;
     if (!termoBusca) return true;
 
+    const nomeCategoria = categorias.find((c) => c.id === topic.categoryId)?.nome ?? topic.category;
     const camposPesquisaveis = normalizarTexto(
-      `${topic.title} ${topic.content} ${topic.author} ${topic.category}`
+      `${topic.title} ${topic.content} ${topic.author} ${nomeCategoria}`
     );
 
     return camposPesquisaveis.includes(termoBusca);
@@ -79,19 +77,25 @@ export function Feed({
 
       {/* Botões de Filtro de Categorias */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-        {CATEGORIES.map((category) => {
-          const isSelected = selectedCategory === category;
+        {filtros.map((filtro) => {
+          const isSelected = (selectedCategory?.id ?? null) === filtro.id;
           return (
             <button
-              key={category}
-              onClick={() => setSelectedCategory(category)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              key={filtro.id ?? 'em-alta'}
+              onClick={() => setSelectedId(filtro.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 isSelected
                   ? 'bg-uerj-blue text-white shadow-sm scale-105 dark:bg-yellow-400 dark:text-zinc-950 dark:shadow-yellow-400/10'
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-100 dark:bg-[#1E1E1E] dark:text-zinc-300 dark:hover:bg-[#27272a] dark:border-[#2F2F2F]'
               }`}
             >
-              {category}
+              {filtro.cor && (
+                <span
+                  className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-white/70 dark:ring-black/20"
+                  style={{ backgroundColor: filtro.cor }}
+                />
+              )}
+              {filtro.nome}
             </button>
           );
         })}
@@ -104,8 +108,8 @@ export function Feed({
             Exibindo <strong>{filteredTopics.length}</strong>{' '}
             {filteredTopics.length === 1 ? 'resultado' : 'resultados'} para{' '}
             <strong className="text-uerj-blue dark:text-yellow-400">"{searchQuery.trim()}"</strong>
-            {selectedCategory !== 'Em Alta' && (
-              <> em <strong>{selectedCategory}</strong></>
+            {selectedCategory && (
+              <> em <strong>{selectedCategory.nome}</strong></>
             )}
           </span>
           {onSearchChange && (
@@ -148,7 +152,7 @@ export function Feed({
                   type="button"
                   onClick={() => {
                     onSearchChange('');
-                    setSelectedCategory('Em Alta');
+                    setSelectedId(null);
                   }}
                   className="text-xs font-bold bg-uerj-blue text-white dark:bg-yellow-400 dark:text-zinc-950 px-4 py-2 rounded-xl cursor-pointer transition-opacity hover:opacity-90"
                 >

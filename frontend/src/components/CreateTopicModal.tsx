@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { X, Send, Save, Loader2, BookOpen, AlertCircle, Briefcase, HelpCircle, Coffee } from 'lucide-react';
+import { X, Send, Save, Loader2 } from 'lucide-react';
+import { useCategorias } from '../context/CategoriasContext';
 import { isLinkValido, type TopicFormData } from '../services/topicos';
 
 interface CreateTopicModalProps {
@@ -10,23 +11,18 @@ interface CreateTopicModalProps {
   initialData?: TopicFormData;
 }
 
-const CATEGORIES = [
-  { label: 'Geral', icon: HelpCircle },
-  { label: 'Estágios & Vagas', icon: Briefcase },
-  { label: 'Restaurante (RU)', icon: Coffee },
-  { label: 'Disciplinas', icon: BookOpen },
-  { label: 'Avisos Acadêmicos', icon: AlertCircle },
-];
-
 export function CreateTopicModal({ isOpen, onClose, onSubmit, initialData }: CreateTopicModalProps) {
+  const { categorias, erroCategorias, recarregarCategorias } = useCategorias();
   const [title, setTitle] = useState(initialData?.title ?? '');
-  const [category, setCategory] = useState(initialData?.category ?? 'Geral');
+  const [selectedId, setSelectedId] = useState<number | null>(initialData?.categoryId ?? null);
   const [content, setContent] = useState(initialData?.content ?? '');
   const [link, setLink] = useState(initialData?.link ?? '');
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   const isEditing = Boolean(initialData);
+  // Sem escolha do usuário, vale a primeira categoria da lista
+  const categoryId = selectedId ?? categorias[0]?.id ?? null;
 
   if (!isOpen) return null;
 
@@ -42,13 +38,17 @@ export function CreateTopicModal({ isOpen, onClose, onSubmit, initialData }: Cre
 
     const dados: TopicFormData = {
       title: title.trim(),
-      category,
+      categoryId,
       content: content.trim(),
       link: link.trim(),
     };
 
     if (dados.title.length < 5) {
       setErro('O título deve ter entre 5 e 120 caracteres.');
+      return;
+    }
+    if (dados.categoryId === null) {
+      setErro('Selecione uma categoria.');
       return;
     }
     if (!dados.content) {
@@ -67,7 +67,7 @@ export function CreateTopicModal({ isOpen, onClose, onSubmit, initialData }: Cre
 
       setTitle('');
       setContent('');
-      setCategory('Geral');
+      setSelectedId(null);
       setLink('');
       onClose();
     } catch (err) {
@@ -120,22 +120,38 @@ export function CreateTopicModal({ isOpen, onClose, onSubmit, initialData }: Cre
               Categoria:
             </label>
             <div className="grid grid-cols-2 gap-2">
-              {CATEGORIES.map((cat) => (
+              {categorias.map((cat) => (
                 <button
                   type="button"
-                  key={cat.label}
-                  onClick={() => setCategory(cat.label)}
+                  key={cat.id}
+                  onClick={() => setSelectedId(cat.id)}
+                  title={cat.descricao}
+                  aria-pressed={categoryId === cat.id}
                   className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                    category === cat.label
+                    categoryId === cat.id
                       ? 'bg-blue-50 border-uerj-blue text-uerj-blue dark:bg-yellow-400/10 dark:border-yellow-400 dark:text-yellow-400 shadow-xs'
                       : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 dark:bg-[#242424] dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-[#2a2a2a]'
                   }`}
                 >
-                  <cat.icon className="h-4 w-4" />
-                  <span>{cat.label}</span>
+                  <span className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: cat.cor }} />
+                  <span className="min-w-0 break-words text-left">{cat.nome}</span>
                 </button>
               ))}
             </div>
+            {categorias.length === 0 && (
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                {erroCategorias ? 'Não foi possível carregar as categorias. ' : 'Carregando categorias...'}
+                {erroCategorias && (
+                  <button
+                    type="button"
+                    onClick={recarregarCategorias}
+                    className="font-bold text-uerj-blue dark:text-yellow-400 hover:underline cursor-pointer"
+                  >
+                    Tentar novamente
+                  </button>
+                )}
+              </p>
+            )}
           </div>
 
           <div>

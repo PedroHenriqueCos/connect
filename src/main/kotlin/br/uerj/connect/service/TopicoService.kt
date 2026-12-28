@@ -4,6 +4,7 @@ import br.uerj.connect.dto.AtualizarTopicoRequest
 import br.uerj.connect.dto.CriarTopicoRequest
 import br.uerj.connect.dto.TopicoResponse
 import br.uerj.connect.exception.AcessoNegadoException
+import br.uerj.connect.model.Categoria
 import br.uerj.connect.model.Topico
 import br.uerj.connect.model.TopicoCurtida
 import br.uerj.connect.model.TopicoSalvo
@@ -198,6 +199,8 @@ class TopicoService(
         votos = topico.votos,
         nomeAutor = topico.autor.nome,
         nomeCategoria = topico.categoria.nome,
+        categoriaId = topico.categoria.id,
+        corCategoria = topico.categoria.cor ?: Categoria.COR_PADRAO,
         autorId = topico.autor.id,
         cursoAutor = topico.autor.curso,
         link = topico.link,
