@@ -10,7 +10,9 @@ data class AvisoRequest(
     @field:NotBlank(message = "O conteúdo do aviso é obrigatório.")
     val conteudo: String,
 
-    val categoria: String = "Geral"
+    val categoria: String = "Geral",
+
+    val destaque: Boolean = false
 )
 
 data class AvisoResponse(
@@ -19,6 +21,8 @@ data class AvisoResponse(
     val conteudo: String,
     val categoria: String,
     val autorNome: String,
+    val autorId: Long?,
+    val destaque: Boolean,
     val dataCriacao: LocalDateTime,
     val dataAtualizacao: LocalDateTime?
 )

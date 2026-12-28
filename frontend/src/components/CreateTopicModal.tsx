@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Send, Save, Loader2 } from 'lucide-react';
 import { useCategorias } from '../context/CategoriasContext';
+import { mensagemDeErro } from '../services/api';
 import { isLinkValido, type TopicFormData } from '../services/topicos';
 
 interface CreateTopicModalProps {
@@ -72,12 +73,7 @@ export function CreateTopicModal({ isOpen, onClose, onSubmit, initialData }: Cre
       onClose();
     } catch (err) {
       console.error('Erro ao enviar tópico:', err);
-      // O navegador lança TypeError quando não consegue falar com o servidor
-      setErro(
-        err instanceof Error && !(err instanceof TypeError)
-          ? err.message
-          : 'Não foi possível conectar ao servidor. Tente novamente.'
-      );
+      setErro(mensagemDeErro(err));
     } finally {
       setEnviando(false);
     }

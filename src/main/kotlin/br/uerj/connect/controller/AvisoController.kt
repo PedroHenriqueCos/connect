@@ -17,7 +17,7 @@ class AvisoController(
     private val avisoService: AvisoService
 ) {
 
-    @Operation(summary = "Listar todos os avisos ordenados do mais recente ao mais antigo")
+    @Operation(summary = "Listar todos os avisos: destacados primeiro, depois do mais recente ao mais antigo")
     @GetMapping
     fun listarTodos(): ResponseEntity<List<AvisoResponse>> {
         return ResponseEntity.ok(avisoService.listarTodos())

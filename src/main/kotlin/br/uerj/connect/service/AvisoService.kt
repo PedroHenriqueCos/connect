@@ -2,6 +2,7 @@ package br.uerj.connect.service
 
 import br.uerj.connect.dto.AvisoRequest
 import br.uerj.connect.dto.AvisoResponse
+import br.uerj.connect.exception.AcessoNegadoException
 import br.uerj.connect.model.Aviso
 import br.uerj.connect.repository.AvisoRepository
 import br.uerj.connect.repository.UsuarioRepository
@@ -37,8 +38,9 @@ class AvisoService(
         }
     }
 
+    @Transactional(readOnly = true)
     fun listarTodos(): List<AvisoResponse> {
-        return avisoRepository.findAllByOrderByDataCriacaoDesc().map { toResponse(it) }
+        return avisoRepository.findAllByOrderByDestaqueDescDataCriacaoDescIdDesc().map { toResponse(it) }
     }
 
     @Transactional
@@ -49,7 +51,9 @@ class AvisoService(
             titulo = request.titulo.trim(),
             conteudo = request.conteudo.trim(),
             categoria = request.categoria.trim().ifEmpty { "Geral" },
-            autorNome = moderador.nome
+            autorNome = moderador.nome,
+            autor = moderador,
+            destaque = request.destaque
         )
 
         val salvo = avisoRepository.save(novoAviso)
@@ -68,6 +72,7 @@ class AvisoService(
             titulo = request.titulo.trim(),
             conteudo = request.conteudo.trim(),
             categoria = request.categoria.trim().ifEmpty { "Geral" },
+            destaque = request.destaque,
             dataAtualizacao = LocalDateTime.now()
         )
 
@@ -91,7 +96,7 @@ class AvisoService(
             IllegalArgumentException("Usuário solicitante não encontrado.")
         }.also { usuario ->
             if (usuario.role != "MODERADOR" && usuario.role != "ADMIN") {
-                throw IllegalStateException("Apenas moderadores podem gerenciar avisos.")
+                throw AcessoNegadoException("Apenas moderadores podem gerenciar avisos.")
             }
         }
 
@@ -100,7 +105,9 @@ class AvisoService(
         titulo = aviso.titulo,
         conteudo = aviso.conteudo,
         categoria = aviso.categoria,
-        autorNome = aviso.autorNome,
+        autorNome = aviso.autor?.nome ?: aviso.autorNome,
+        autorId = aviso.autor?.id,
+        destaque = aviso.destaque,
         dataCriacao = aviso.dataCriacao,
         dataAtualizacao = aviso.dataAtualizacao
     )

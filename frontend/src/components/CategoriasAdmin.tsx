@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Loader2, Pencil, Plus, Save, Tags, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCategorias } from '../context/CategoriasContext';
-import { api, type Categoria } from '../services/api';
+import { api, mensagemDeErro, type Categoria } from '../services/api';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 
 const COR_INICIAL = '#2563EB';
@@ -10,13 +10,6 @@ const COR_INICIAL = '#2563EB';
 const CAMPO =
   'w-full bg-slate-50 dark:bg-[#242424] border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400 transition-all';
 const ROTULO = 'block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1.5';
-
-function mensagemDeErro(err: unknown): string {
-  // O navegador lança TypeError quando não consegue falar com o servidor
-  return err instanceof Error && !(err instanceof TypeError)
-    ? err.message
-    : 'Não foi possível conectar ao servidor. Tente novamente.';
-}
 
 // Seção do painel do moderador para cadastrar, editar e excluir categorias
 export function CategoriasAdmin() {

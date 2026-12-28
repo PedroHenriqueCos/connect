@@ -122,6 +122,8 @@ export interface AvisoResponse {
   conteudo: string;
   categoria: string;
   autorNome: string;
+  autorId: number | null;
+  destaque: boolean;
   dataCriacao: string;
   dataAtualizacao?: string | null;
 }
@@ -130,6 +132,7 @@ export interface AvisoPayload {
   titulo: string;
   conteudo: string;
   categoria: string;
+  destaque: boolean;
 }
 
 export interface Categoria {
@@ -140,6 +143,14 @@ export interface Categoria {
 }
 
 export type CategoriaPayload = Omit<Categoria, 'id'>;
+
+// Mensagem a exibir na tela quando uma chamada falha
+export function mensagemDeErro(err: unknown): string {
+  // O navegador lança TypeError quando não consegue falar com o servidor
+  return err instanceof Error && !(err instanceof TypeError)
+    ? err.message
+    : 'Não foi possível conectar ao servidor. Tente novamente.';
+}
 
 // Helper para extrair apenas o campo "message" do JSON de erro do Spring Boot
 async function extrairMensagemErro(response: Response, fallback: string): Promise<string> {

@@ -10,9 +10,10 @@ import {
   Calendar,
   UserCheck,
   Tag,
+  Star,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { api, type AvisoResponse } from '../services/api';
+import { api, mensagemDeErro, type AvisoResponse } from '../services/api';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 
 interface AvisosProps {
@@ -27,6 +28,16 @@ const CATEGORIAS_AVISO = [
   'Eventos',
   'Urgente',
 ];
+
+// Mesma ordem da API: destacados primeiro e, em cada grupo, do mais novo ao mais antigo
+function ordenarAvisos(lista: AvisoResponse[]): AvisoResponse[] {
+  return [...lista].sort(
+    (a, b) =>
+      Number(b.destaque) - Number(a.destaque) ||
+      new Date(b.dataCriacao).getTime() - new Date(a.dataCriacao).getTime() ||
+      b.id - a.id
+  );
+}
 
 export function Avisos({ onBackToFeed }: AvisosProps) {
   const { usuario } = useAuth();
@@ -44,6 +55,7 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
   const [titulo, setTitulo] = useState('');
   const [categoria, setCategoria] = useState('Geral');
   const [conteudo, setConteudo] = useState('');
+  const [destaque, setDestaque] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
   // Modal de confirmação de exclusão
@@ -72,6 +84,7 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
     setAvisoEditandoId(null);
     setTitulo('');
     setCategoria('Geral');
+    setDestaque(false);
     setConteudo('');
     setErro(null);
     setFormularioAberto(true);
@@ -81,6 +94,7 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
     setAvisoEditandoId(aviso.id);
     setTitulo(aviso.titulo);
     setCategoria(aviso.categoria || 'Geral');
+    setDestaque(aviso.destaque);
     setConteudo(aviso.conteudo);
     setErro(null);
     setFormularioAberto(true);
@@ -91,6 +105,7 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
     setAvisoEditandoId(null);
     setTitulo('');
     setCategoria('Geral');
+    setDestaque(false);
     setConteudo('');
   }
 
@@ -112,23 +127,25 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
           titulo: titulo.trim(),
           conteudo: conteudo.trim(),
           categoria,
+          destaque,
         });
         setAvisos((prev) =>
-          prev.map((item) => (item.id === avisoEditandoId ? atualizado : item))
+          ordenarAvisos(prev.map((item) => (item.id === avisoEditandoId ? atualizado : item)))
         );
       } else {
         const criado = await api.criarAviso(usuario.id, {
           titulo: titulo.trim(),
           conteudo: conteudo.trim(),
           categoria,
+          destaque,
         });
-        setAvisos((prev) => [criado, ...prev]);
+        setAvisos((prev) => ordenarAvisos([criado, ...prev]));
       }
 
       fecharFormulario();
     } catch (err) {
       console.error(err);
-      setErro('Erro ao salvar o aviso. Verifique suas permissões de moderador.');
+      setErro(mensagemDeErro(err));
     } finally {
       setSalvando(false);
     }
@@ -145,7 +162,8 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
       setAvisoParaExcluir(null);
     } catch (err) {
       console.error(err);
-      setErro('Erro ao excluir o aviso.');
+      setAvisoParaExcluir(null);
+      setErro(mensagemDeErro(err));
     } finally {
       setExcluindo(false);
     }
@@ -263,6 +281,21 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
             />
           </div>
 
+          <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-zinc-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={destaque}
+              onChange={(e) => setDestaque(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-uerj-blue dark:accent-yellow-400 cursor-pointer"
+            />
+            <span>
+              <span className="font-bold">Marcar como destaque</span>
+              <span className="block text-[11px] text-slate-500 dark:text-zinc-400">
+                Avisos em destaque aparecem no topo do mural.
+              </span>
+            </span>
+          </label>
+
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
@@ -302,11 +335,21 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
           {avisos.map((aviso) => (
             <div
               key={aviso.id}
-              className="bg-white dark:bg-[#1E1E1E] rounded-3xl p-6 border border-slate-100 dark:border-[#2F2F2F] shadow-sm transition-colors"
+              className={`rounded-3xl p-6 border shadow-sm transition-colors ${
+                aviso.destaque
+                  ? 'bg-amber-50/60 border-uerj-yellow dark:bg-yellow-400/5 dark:border-yellow-400/60'
+                  : 'bg-white border-slate-100 dark:bg-[#1E1E1E] dark:border-[#2F2F2F]'
+              }`}
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2 border-l-4 border-uerj-yellow pl-4">
                   <div className="flex flex-wrap items-center gap-2">
+                    {aviso.destaque && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-uerj-yellow text-uerj-blue-dark">
+                        <Star className="h-3 w-3 fill-current" />
+                        Destaque
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-blue-50 text-uerj-blue dark:bg-yellow-400/10 dark:text-yellow-400">
                       <Tag className="h-3 w-3" />
                       {aviso.categoria}
