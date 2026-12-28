@@ -3,9 +3,13 @@ package br.uerj.connect.service
 import br.uerj.connect.dto.CriarTopicoRequest
 import br.uerj.connect.dto.TopicoResponse
 import br.uerj.connect.model.Topico
+import br.uerj.connect.model.TopicoCurtida
+import br.uerj.connect.model.TopicoSalvo
 import br.uerj.connect.repository.CategoriaRepository
 import br.uerj.connect.repository.ComentarioRepository
+import br.uerj.connect.repository.TopicoCurtidaRepository
 import br.uerj.connect.repository.TopicoRepository
+import br.uerj.connect.repository.TopicoSalvoRepository
 import br.uerj.connect.repository.UsuarioRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -15,11 +19,29 @@ class TopicoService(
     private val topicoRepository: TopicoRepository,
     private val usuarioRepository: UsuarioRepository,
     private val categoriaRepository: CategoriaRepository,
-    private val comentarioRepository: ComentarioRepository
+    private val comentarioRepository: ComentarioRepository,
+    private val curtidaRepository: TopicoCurtidaRepository,
+    private val salvoRepository: TopicoSalvoRepository
 ) {
 
-    fun listarTodos(): List<TopicoResponse> {
-        return topicoRepository.findAllByOrderByDataCriacaoDesc().map { toResponse(it) }
+    @Transactional(readOnly = true)
+    fun listarTodos(usuarioId: Long? = null): List<TopicoResponse> {
+        val curtidos = usuarioId?.let { curtidaRepository.buscarIdsDosTopicos(it) } ?: emptySet()
+        val salvos = usuarioId?.let { salvoRepository.buscarIdsDosTopicos(it) } ?: emptySet()
+
+        return topicoRepository.findAllByOrderByDataCriacaoDesc().map {
+            toResponse(it, curtido = it.id in curtidos, salvo = it.id in salvos)
+        }
+    }
+
+    // Tópicos salvos pelo usuário, do salvamento mais recente ao mais antigo
+    @Transactional(readOnly = true)
+    fun listarSalvos(usuarioId: Long): List<TopicoResponse> {
+        val curtidos = curtidaRepository.buscarIdsDosTopicos(usuarioId)
+
+        return salvoRepository.findByUsuarioIdOrderByDataSalvamentoDesc(usuarioId).map {
+            toResponse(it.topico, curtido = it.topico.id in curtidos, salvo = true)
+        }
     }
 
     fun criar(request: CriarTopicoRequest): TopicoResponse {
@@ -40,20 +62,53 @@ class TopicoService(
         return toResponse(salvo)
     }
 
-    fun votar(id: Long, valor: Int): TopicoResponse {
-        val topico = topicoRepository.findById(id)
-            .orElseThrow { IllegalArgumentException("Tópico não encontrado.") }
+    // Curte o tópico ou, se o usuário já curtiu, remove a curtida
+    @Transactional
+    fun alternarCurtida(id: Long, usuarioId: Long): TopicoResponse {
+        val topico = buscarTopicoComBloqueio(id)
+        val usuario = buscarUsuario(usuarioId)
 
-        topico.votos += valor
-        val atualizado = topicoRepository.save(topico)
-        return toResponse(atualizado)
+        val existente = curtidaRepository.findByUsuarioIdAndTopicoId(usuarioId, id)
+        if (existente != null) {
+            curtidaRepository.delete(existente)
+        } else {
+            curtidaRepository.save(TopicoCurtida(usuario = usuario, topico = topico))
+        }
+
+        // O total é sempre recalculado a partir das curtidas registradas
+        topico.votos = curtidaRepository.countByTopicoId(id).toInt()
+        topicoRepository.save(topico)
+
+        val salvo = salvoRepository.findByUsuarioIdAndTopicoId(usuarioId, id) != null
+        return toResponse(topico, curtido = existente == null, salvo = salvo)
     }
+
+    // Salva o tópico ou, se o usuário já salvou, remove dos salvos
+    @Transactional
+    fun alternarSalvamento(id: Long, usuarioId: Long): TopicoResponse {
+        val topico = buscarTopicoComBloqueio(id)
+        val usuario = buscarUsuario(usuarioId)
+
+        val existente = salvoRepository.findByUsuarioIdAndTopicoId(usuarioId, id)
+        if (existente != null) {
+            salvoRepository.delete(existente)
+        } else {
+            salvoRepository.save(TopicoSalvo(usuario = usuario, topico = topico))
+        }
+
+        val curtido = curtidaRepository.findByUsuarioIdAndTopicoId(usuarioId, id) != null
+        return toResponse(topico, curtido = curtido, salvo = existente == null)
+    }
+
+    private fun buscarTopicoComBloqueio(id: Long): Topico =
+        topicoRepository.buscarPorIdComBloqueio(id) ?: throw IllegalArgumentException("Tópico não encontrado.")
+
+    private fun buscarUsuario(id: Long) =
+        usuarioRepository.findById(id).orElseThrow { IllegalArgumentException("Usuário não encontrado.") }
 
     @Transactional
     fun deletarTopico(id: Long, solicitanteId: Long) {
-        val topico = topicoRepository.findById(id).orElseThrow {
-            IllegalArgumentException("Tópico não encontrado com ID: $id")
-        }
+        val topico = buscarTopicoComBloqueio(id)
 
         val solicitante = usuarioRepository.findById(solicitanteId).orElseThrow {
             IllegalArgumentException("Usuário solicitante não encontrado com ID: $solicitanteId")
@@ -67,13 +122,19 @@ class TopicoService(
             throw IllegalStateException("Apenas o autor da postagem ou um moderador podem excluir este tópico.")
         }
 
-        // Remove primeiro todos os comentários vinculados ao tópico para evitar violação de chave estrangeira
+        // Remove primeiro os comentários, as curtidas e os salvamentos vinculados ao tópico para evitar violação de chave estrangeira
         comentarioRepository.deleteAllByTopicoId(id)
+        curtidaRepository.deleteAllByTopicoId(id)
+        salvoRepository.deleteAllByTopicoId(id)
 
         topicoRepository.delete(topico)
     }
 
-    private fun toResponse(topico: Topico) = TopicoResponse(
+    private fun toResponse(
+        topico: Topico,
+        curtido: Boolean = false,
+        salvo: Boolean = false
+    ) = TopicoResponse(
         id = topico.id,
         titulo = topico.titulo,
         conteudo = topico.conteudo,
@@ -81,6 +142,8 @@ class TopicoService(
         votos = topico.votos,
         nomeAutor = topico.autor.nome,
         nomeCategoria = topico.categoria.nome,
-        autorId = topico.autor.id
+        autorId = topico.autor.id,
+        curtido = curtido,
+        salvo = salvo
     )
 }

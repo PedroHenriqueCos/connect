@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ThumbsUp, MessageSquare, Bookmark, Send, Loader2, Trash2 } from 'lucide-react';
-import { api, type ComentarioResponse } from '../services/api';
+import { api, type ComentarioResponse, type TopicoResponse } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 
@@ -12,6 +12,8 @@ export interface TopicProps {
   title: string;
   content: string;
   likesCount?: number;
+  liked?: boolean;
+  saved?: boolean;
   createdAt: string;
   initialComments?: any[];
   authorId?: number;
@@ -21,8 +23,11 @@ interface ExtendedTopicProps extends TopicProps {
   onDeleteTopic?: (id: string) => void;
 }
 
-export function getSavedTopicsKey(userId?: number): string {
-  return userId ? `@connect:saved_topics_${userId}` : '@connect:saved_topics';
+// Avisa as outras telas (feed e perfil) que as curtidas ou o salvamento de um tópico mudaram
+export const TOPIC_CHANGED_EVENT = 'connect:topic-changed';
+
+function notificarTopicoAlterado(topico: TopicoResponse) {
+  window.dispatchEvent(new CustomEvent<TopicoResponse>(TOPIC_CHANGED_EVENT, { detail: topico }));
 }
 
 export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProps; onDeleteTopic?: (id: string) => void }) {
@@ -41,35 +46,24 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
     title = '',
     content = '',
     likesCount = 0,
+    liked = false,
+    saved = false,
     createdAt = '',
     authorId
   } = data || {};
 
-  // Votação
+  // Curtidas e salvos (registrados no banco de dados, por usuário)
   const [likes, setLikes] = useState<number>(likesCount);
-  const [hasVoted, setHasVoted] = useState<boolean>(() => {
-    const votedTopics = JSON.parse(localStorage.getItem('@connect:voted_topics') || '[]');
-    return votedTopics.includes(id);
-  });
+  const [hasVoted, setHasVoted] = useState<boolean>(liked);
   const [isVoting, setIsVoting] = useState(false);
-
-  // Salvos
-  const storageSavedKey = getSavedTopicsKey(usuario?.id);
-  const [isSaved, setIsSaved] = useState<boolean>(() => {
-    const savedTopics: string[] = JSON.parse(localStorage.getItem(storageSavedKey) || '[]');
-    return savedTopics.includes(String(id));
-  });
+  const [isSaved, setIsSaved] = useState<boolean>(saved);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    const syncSavedState = () => {
-      const savedTopics: string[] = JSON.parse(localStorage.getItem(storageSavedKey) || '[]');
-      setIsSaved(savedTopics.includes(String(id)));
-    };
-
-    syncSavedState();
-    window.addEventListener('connect:saved-topics-changed', syncSavedState);
-    return () => window.removeEventListener('connect:saved-topics-changed', syncSavedState);
-  }, [id, storageSavedKey]);
+    setLikes(likesCount);
+    setHasVoted(liked);
+    setIsSaved(saved);
+  }, [likesCount, liked, saved]);
 
   // Comentários e Modais de Exclusão
   const [showComments, setShowComments] = useState(false);
@@ -94,53 +88,46 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
   const canDeleteTopic = isAuthor || isModerator;
 
   // Salvar / Remover dos salvos
-  const handleToggleSave = () => {
-    const savedTopics: string[] = JSON.parse(localStorage.getItem(storageSavedKey) || '[]');
-    const topicIdStr = String(id);
-    const nextSavedState = !isSaved;
+  const handleToggleSave = async () => {
+    if (!usuario || isSaving) return;
 
-    if (nextSavedState) {
-      if (!savedTopics.includes(topicIdStr)) {
-        savedTopics.unshift(topicIdStr);
-      }
-    } else {
-      const idx = savedTopics.indexOf(topicIdStr);
-      if (idx > -1) savedTopics.splice(idx, 1);
+    const estadoAnterior = isSaved;
+
+    try {
+      setIsSaving(true);
+      setIsSaved(!estadoAnterior);
+
+      const atualizado = await api.alternarSalvamento(Number(id), usuario.id);
+      setIsSaved(atualizado.salvo);
+      notificarTopicoAlterado(atualizado);
+    } catch (err) {
+      console.error('Erro ao salvar tópico:', err);
+      setIsSaved(estadoAnterior);
+    } finally {
+      setIsSaving(false);
     }
-
-    localStorage.setItem(storageSavedKey, JSON.stringify(savedTopics));
-    setIsSaved(nextSavedState);
-    window.dispatchEvent(new Event('connect:saved-topics-changed'));
   };
 
   // Curtir / Descurtir
   const handleVote = async () => {
-    if (isVoting) return;
+    if (!usuario || isVoting) return;
+
+    const curtidoAnterior = hasVoted;
+    const totalAnterior = likes;
 
     try {
       setIsVoting(true);
-      const valor = hasVoted ? -1 : 1;
-      setLikes(prev => Math.max(0, prev + valor));
-      const nextVotedState = !hasVoted;
-      setHasVoted(nextVotedState);
+      setHasVoted(!curtidoAnterior);
+      setLikes(Math.max(0, totalAnterior + (curtidoAnterior ? -1 : 1)));
 
-      const votedTopics: string[] = JSON.parse(localStorage.getItem('@connect:voted_topics') || '[]');
-      if (nextVotedState) {
-        if (!votedTopics.includes(id)) votedTopics.push(id);
-      } else {
-        const idx = votedTopics.indexOf(id);
-        if (idx > -1) votedTopics.splice(idx, 1);
-      }
-      localStorage.setItem('@connect:voted_topics', JSON.stringify(votedTopics));
-
-      const updated = await api.votarTopico(Number(id), valor);
-      if (updated && typeof updated.votos === 'number') {
-        setLikes(updated.votos);
-      }
+      const atualizado = await api.alternarCurtida(Number(id), usuario.id);
+      setLikes(atualizado.votos);
+      setHasVoted(atualizado.curtido);
+      notificarTopicoAlterado(atualizado);
     } catch (err) {
-      console.error('Erro ao votar no tópico:', err);
-      setLikes(likesCount);
-      setHasVoted(!hasVoted);
+      console.error('Erro ao curtir tópico:', err);
+      setLikes(totalAnterior);
+      setHasVoted(curtidoAnterior);
     } finally {
       setIsVoting(false);
     }
@@ -191,12 +178,6 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
     try {
       setIsDeletingTopic(true);
       await api.deletarTopico(Number(id), usuario.id);
-
-      // Remove também da lista de salvos, se estiver lá
-      const savedTopics: string[] = JSON.parse(localStorage.getItem(storageSavedKey) || '[]');
-      const updatedSaved = savedTopics.filter((savedId) => savedId !== String(id));
-      localStorage.setItem(storageSavedKey, JSON.stringify(updatedSaved));
-      window.dispatchEvent(new Event('connect:saved-topics-changed'));
 
       setIsConfirmTopicOpen(false);
 
@@ -300,6 +281,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
           <button
             onClick={handleToggleSave}
+            disabled={isSaving}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
               isSaved
                 ? 'bg-amber-50 dark:bg-yellow-400/15 text-uerj-blue dark:text-yellow-400 font-bold'

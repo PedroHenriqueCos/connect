@@ -18,6 +18,8 @@ export interface TopicoResponse {
   nomeAutor: string;
   nomeCategoria: string;
   autorId: number;
+  curtido: boolean;
+  salvo: boolean;
 }
 
 export interface CriarTopicoPayload {
@@ -144,8 +146,8 @@ async function extrairMensagemErro(response: Response, fallback: string): Promis
 
 export const api = {
   // Listar todos os tópicos
-  async getTopicos(): Promise<TopicoResponse[]> {
-    const response = await fetch(`${API_BASE_URL}/topicos`);
+  async getTopicos(usuarioId: number): Promise<TopicoResponse[]> {
+    const response = await fetch(`${API_BASE_URL}/topicos?usuarioId=${usuarioId}`);
     if (!response.ok) {
       throw new Error(`Erro ao buscar tópicos: ${response.statusText}`);
     }
@@ -168,15 +170,40 @@ export const api = {
     return response.json();
   },
 
-  // Votar em um tópico (Upvote / Curtida)
-  async votarTopico(id: number, valor: number): Promise<TopicoResponse> {
-    const response = await fetch(`${API_BASE_URL}/topicos/${id}/votar?valor=${valor}`, {
-      method: 'PATCH',
+  // Curtir ou descurtir um tópico
+  async alternarCurtida(id: number, usuarioId: number): Promise<TopicoResponse> {
+    const response = await fetch(`${API_BASE_URL}/topicos/${id}/curtir?usuarioId=${usuarioId}`, {
+      method: 'POST',
     });
 
     if (!response.ok) {
-      throw new Error(`Erro ao votar no tópico: ${response.statusText}`);
+      throw new Error(`Erro ao curtir tópico: ${response.statusText}`);
     }
+
+    return response.json();
+  },
+
+  // Salvar um tópico ou removê-lo dos salvos
+  async alternarSalvamento(id: number, usuarioId: number): Promise<TopicoResponse> {
+    const response = await fetch(`${API_BASE_URL}/topicos/${id}/salvar?usuarioId=${usuarioId}`, {
+      method: 'POST',
+    });
+
+    if (!response.ok) {
+      throw new Error(`Erro ao salvar tópico: ${response.statusText}`);
+    }
+
+    return response.json();
+  },
+
+  // Listar os tópicos salvos pelo usuário
+  async getTopicosSalvos(usuarioId: number): Promise<TopicoResponse[]> {
+    const response = await fetch(`${API_BASE_URL}/topicos/salvos?usuarioId=${usuarioId}`);
+
+    if (!response.ok) {
+      throw new Error(`Erro ao buscar tópicos salvos: ${response.statusText}`);
+    }
+
     return response.json();
   },
 

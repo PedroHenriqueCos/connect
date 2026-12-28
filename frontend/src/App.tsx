@@ -7,7 +7,7 @@ import { Avisos } from './components/Avisos';
 import { AuthPage } from './components/AuthPage';
 import { CreateTopicModal } from './components/CreateTopicModal';
 import { RuMenuModal } from './components/RuMenuModal';
-import type { TopicProps } from './components/TopicCard';
+import { TOPIC_CHANGED_EVENT, type TopicProps } from './components/TopicCard';
 import { api, CATEGORY_MAP, type TopicoResponse, type AvisoResponse } from './services/api';
 import { useAuth } from './context/AuthContext';
 import { Utensils, BookOpen, AlertCircle, Sparkles, MapPin, Loader2 } from 'lucide-react';
@@ -23,6 +23,8 @@ function mapResponseToTopicProps(t: TopicoResponse, cursoPadrao = 'UERJ'): Topic
     title: t.titulo,
     content: t.conteudo,
     likesCount: t.votos,
+    liked: t.curtido,
+    saved: t.salvo,
     createdAt: new Date(t.dataCriacao).toLocaleDateString('pt-BR', {
       day: '2-digit',
       month: 'short',
@@ -52,7 +54,7 @@ export function App() {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.getTopicos();
+      const data = await api.getTopicos(usuario.id);
       setTopics(
         data.map((t) =>
           mapResponseToTopicProps(
@@ -101,6 +103,23 @@ export function App() {
       carregarAvisosRecentes();
     }
   }, [usuario, currentView]);
+
+  // Mantém curtidas e salvos do feed iguais aos do banco quando mudam em qualquer tela
+  useEffect(() => {
+    const handleTopicoAlterado = (event: Event) => {
+      const { id, votos, curtido, salvo } = (event as CustomEvent<TopicoResponse>).detail;
+      setTopics(prev =>
+        prev.map(topic =>
+          topic.id === String(id)
+            ? { ...topic, likesCount: votos, liked: curtido, saved: salvo }
+            : topic
+        )
+      );
+    };
+
+    window.addEventListener(TOPIC_CHANGED_EVENT, handleTopicoAlterado);
+    return () => window.removeEventListener(TOPIC_CHANGED_EVENT, handleTopicoAlterado);
+  }, []);
 
   // Remove o tópico do estado sem precisar recarregar a página inteira
   const handleDeleteTopicFromState = (id: string) => {

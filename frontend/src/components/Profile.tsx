@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   BookOpen, 
   MessageSquare, 
@@ -12,7 +12,7 @@ import {
   UserCheck,
   UserMinus
 } from 'lucide-react';
-import { TopicCard, getSavedTopicsKey } from './TopicCard';
+import { TopicCard, TOPIC_CHANGED_EVENT } from './TopicCard';
 import type { TopicProps } from './TopicCard';
 import { EditProfileModal } from './EditProfileModal';
 import mascoteModImg from '../assets/mascote_mod.png';
@@ -26,7 +26,6 @@ interface ProfileProps {
 export function Profile({ onBackToFeed }: ProfileProps) {
   const { usuario } = useAuth();
   const [activeTab, setActiveTab] = useState<'topics' | 'replies' | 'saved' | 'admin'>('topics');
-  const [todosTopicosAdaptados, setTodosTopicosAdaptados] = useState<TopicProps[]>([]);
   const [meusTopicos, setMeusTopicos] = useState<TopicProps[]>([]);
   const [topicosSalvos, setTopicosSalvos] = useState<TopicProps[]>([]);
   const [carregandoTopicos, setCarregandoTopicos] = useState(true);
@@ -50,27 +49,9 @@ export function Profile({ onBackToFeed }: ProfileProps) {
   const fotoUrl = getImagemUrl(usuario?.fotoUrl);
   const bannerUrl = getImagemUrl(usuario?.bannerUrl);
 
-  const sincronizarSalvos = useCallback(
-    (listaBase: TopicProps[]) => {
-      if (!usuario) {
-        setTopicosSalvos([]);
-        return;
-      }
-      const key = getSavedTopicsKey(usuario.id);
-      const savedIds: string[] = JSON.parse(localStorage.getItem(key) || '[]');
-      const mapaTopicos = new Map(listaBase.map((t) => [t.id, t]));
-      const ordenados = savedIds
-        .map((id) => mapaTopicos.get(String(id)))
-        .filter((t): t is TopicProps => Boolean(t));
-      setTopicosSalvos(ordenados);
-    },
-    [usuario]
-  );
-
   useEffect(() => {
     async function carregarTopicosPerfil() {
       if (!usuario) {
-        setTodosTopicosAdaptados([]);
         setMeusTopicos([]);
         setTopicosSalvos([]);
         setCarregandoTopicos(false);
@@ -79,9 +60,12 @@ export function Profile({ onBackToFeed }: ProfileProps) {
 
       try {
         setCarregandoTopicos(true);
-        const todosTopicos = await api.getTopicos();
+        const [todosTopicos, salvos] = await Promise.all([
+          api.getTopicos(usuario.id),
+          api.getTopicosSalvos(usuario.id)
+        ]);
 
-        const adaptados: TopicProps[] = todosTopicos.map((t: TopicoResponse) => ({
+        const adaptar = (t: TopicoResponse): TopicProps => ({
           id: String(t.id),
           author: t.nomeAutor,
           authorId: t.autorId,
@@ -93,17 +77,18 @@ export function Profile({ onBackToFeed }: ProfileProps) {
           title: t.titulo,
           content: t.conteudo,
           likesCount: t.votos ?? 0,
+          liked: t.curtido,
+          saved: t.salvo,
           createdAt: new Date(t.dataCriacao).toLocaleDateString('pt-BR'),
           initialComments: []
-        }));
+        });
 
-        const criadosPorMim = adaptados.filter(
+        const criadosPorMim = todosTopicos.map(adaptar).filter(
           (t) => t.author.trim().toLowerCase() === usuario.nome.trim().toLowerCase()
         );
 
-        setTodosTopicosAdaptados(adaptados);
         setMeusTopicos(criadosPorMim);
-        sincronizarSalvos(adaptados);
+        setTopicosSalvos(salvos.map(adaptar));
       } catch (error) {
         console.error('Erro ao carregar tópicos do perfil:', error);
       } finally {
@@ -112,7 +97,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
     }
 
     carregarTopicosPerfil();
-  }, [usuario, sincronizarSalvos]);
+  }, [usuario]);
 
   // Carrega a lista de usuários cadastrados quando um moderador abre a aba de gestão
   useEffect(() => {
@@ -135,18 +120,29 @@ export function Profile({ onBackToFeed }: ProfileProps) {
     carregarUsuariosAdmin();
   }, [usuario, isModerador, activeTab]);
 
-  // Atualiza a lista de salvos imediatamente ao clicar em "Salvar / Salvo"
+  // Atualiza as listas do perfil imediatamente ao curtir ou salvar um tópico
   useEffect(() => {
-    const handleSavedChanged = () => {
-      sincronizarSalvos(todosTopicosAdaptados);
+    const handleTopicoAlterado = (event: Event) => {
+      const { id, votos, curtido, salvo } = (event as CustomEvent<TopicoResponse>).detail;
+      const topicoId = String(id);
+      const atualizar = (t: TopicProps): TopicProps =>
+        t.id === topicoId ? { ...t, likesCount: votos, liked: curtido, saved: salvo } : t;
+
+      const salvoAgora = meusTopicos.find((t) => t.id === topicoId);
+
+      setMeusTopicos((prev) => prev.map(atualizar));
+      setTopicosSalvos((prev) => {
+        if (!salvo) return prev.filter((t) => t.id !== topicoId);
+        if (prev.some((t) => t.id === topicoId)) return prev.map(atualizar);
+        return salvoAgora ? [atualizar(salvoAgora), ...prev] : prev;
+      });
     };
 
-    window.addEventListener('connect:saved-topics-changed', handleSavedChanged);
-    return () => window.removeEventListener('connect:saved-topics-changed', handleSavedChanged);
-  }, [todosTopicosAdaptados, sincronizarSalvos]);
+    window.addEventListener(TOPIC_CHANGED_EVENT, handleTopicoAlterado);
+    return () => window.removeEventListener(TOPIC_CHANGED_EVENT, handleTopicoAlterado);
+  }, [meusTopicos]);
 
   const handleDeleteTopicFromProfile = (id: string) => {
-    setTodosTopicosAdaptados((prev) => prev.filter((t) => t.id !== id));
     setMeusTopicos((prev) => prev.filter((t) => t.id !== id));
     setTopicosSalvos((prev) => prev.filter((t) => t.id !== id));
   };

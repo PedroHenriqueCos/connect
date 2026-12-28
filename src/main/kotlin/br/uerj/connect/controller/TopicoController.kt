@@ -16,9 +16,14 @@ class TopicoController(
 ) {
 
     @GetMapping
-    fun listar(): ResponseEntity<List<TopicoResponse>> {
-        val topicos = topicoService.listarTodos()
+    fun listar(@RequestParam(required = false) usuarioId: Long?): ResponseEntity<List<TopicoResponse>> {
+        val topicos = topicoService.listarTodos(usuarioId)
         return ResponseEntity.ok(topicos)
+    }
+
+    @GetMapping("/salvos")
+    fun listarSalvos(@RequestParam usuarioId: Long): ResponseEntity<List<TopicoResponse>> {
+        return ResponseEntity.ok(topicoService.listarSalvos(usuarioId))
     }
 
     @PostMapping
@@ -27,13 +32,20 @@ class TopicoController(
         return ResponseEntity.status(HttpStatus.CREATED).body(novoTopico)
     }
 
-    @PatchMapping("/{id}/votar")
-    fun votar(
+    @PostMapping("/{id}/curtir")
+    fun alternarCurtida(
         @PathVariable id: Long,
-        @RequestParam(defaultValue = "1") valor: Int
+        @RequestParam usuarioId: Long
     ): ResponseEntity<TopicoResponse> {
-        val topicoAtualizado = topicoService.votar(id, valor)
-        return ResponseEntity.ok(topicoAtualizado)
+        return ResponseEntity.ok(topicoService.alternarCurtida(id, usuarioId))
+    }
+
+    @PostMapping("/{id}/salvar")
+    fun alternarSalvamento(
+        @PathVariable id: Long,
+        @RequestParam usuarioId: Long
+    ): ResponseEntity<TopicoResponse> {
+        return ResponseEntity.ok(topicoService.alternarSalvamento(id, usuarioId))
     }
 
     @DeleteMapping("/{id}")

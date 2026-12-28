@@ -28,5 +28,7 @@ data class TopicoResponse(
     val votos: Int,
     val nomeAutor: String,
     val nomeCategoria: String,
-    val autorId: Long
+    val autorId: Long,
+    val curtido: Boolean = false,
+    val salvo: Boolean = false
 )
