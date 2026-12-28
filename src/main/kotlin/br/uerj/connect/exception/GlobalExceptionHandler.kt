@@ -15,6 +15,12 @@ class GlobalExceptionHandler {
             .status(HttpStatus.BAD_REQUEST)
             .body(mapOf("message" to (ex.message ?: "Dados inválidos na requisição.")))
 
+    @ExceptionHandler(AcessoNegadoException::class)
+    fun handleAcessoNegado(ex: AcessoNegadoException) =
+        ResponseEntity
+            .status(HttpStatus.FORBIDDEN)
+            .body(mapOf("message" to ex.message))
+
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidationErrors(ex: MethodArgumentNotValidException) =
         ResponseEntity

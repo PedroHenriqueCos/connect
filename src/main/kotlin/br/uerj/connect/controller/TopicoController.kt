@@ -1,5 +1,6 @@
 package br.uerj.connect.controller
 
+import br.uerj.connect.dto.AtualizarTopicoRequest
 import br.uerj.connect.dto.CriarTopicoRequest
 import br.uerj.connect.dto.TopicoResponse
 import br.uerj.connect.service.TopicoService
@@ -30,6 +31,15 @@ class TopicoController(
     fun criar(@Valid @RequestBody request: CriarTopicoRequest): ResponseEntity<TopicoResponse> {
         val novoTopico = topicoService.criar(request)
         return ResponseEntity.status(HttpStatus.CREATED).body(novoTopico)
+    }
+
+    @PutMapping("/{id}")
+    fun atualizar(
+        @PathVariable id: Long,
+        @RequestParam solicitanteId: Long,
+        @Valid @RequestBody request: AtualizarTopicoRequest
+    ): ResponseEntity<TopicoResponse> {
+        return ResponseEntity.ok(topicoService.atualizar(id, solicitanteId, request))
     }
 
     @PostMapping("/{id}/curtir")

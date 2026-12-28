@@ -11,10 +11,10 @@ data class Topico(
     val id: Long = 0,
 
     @Column(nullable = false)
-    val titulo: String,
+    var titulo: String,
 
     @Column(columnDefinition = "TEXT", nullable = false)
-    val conteudo: String,
+    var conteudo: String,
 
     @Column(nullable = false)
     val dataCriacao: LocalDateTime = LocalDateTime.now(),
@@ -22,11 +22,15 @@ data class Topico(
     @Column(nullable = false)
     var votos: Int = 0,
 
+    // Link complementar opcional (nulo nos tópicos sem link)
+    @Column(nullable = true, length = 500)
+    var link: String? = null,
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_id", nullable = false)
     val autor: Usuario,
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "categoria_id", nullable = false)
-    val categoria: Categoria
+    var categoria: Categoria
 )

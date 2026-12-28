@@ -18,15 +18,22 @@ export interface TopicoResponse {
   nomeAutor: string;
   nomeCategoria: string;
   autorId: number;
+  cursoAutor: string;
+  link: string | null;
+  totalComentarios: number;
   curtido: boolean;
   salvo: boolean;
 }
 
-export interface CriarTopicoPayload {
+export interface AtualizarTopicoPayload {
   titulo: string;
   conteudo: string;
-  usuarioId: number;
   categoriaId: number;
+  link: string | null;
+}
+
+export interface CriarTopicoPayload extends AtualizarTopicoPayload {
+  usuarioId: number;
 }
 
 export interface ComentarioResponse {
@@ -165,7 +172,25 @@ export const api = {
     });
 
     if (!response.ok) {
-      throw new Error(`Erro ao criar tópico: ${response.statusText}`);
+      const mensagem = await extrairMensagemErro(response, 'Não foi possível publicar o tópico.');
+      throw new Error(mensagem);
+    }
+    return response.json();
+  },
+
+  // Editar um tópico (somente o autor)
+  async atualizarTopico(id: number, solicitanteId: number, payload: AtualizarTopicoPayload): Promise<TopicoResponse> {
+    const response = await fetch(`${API_BASE_URL}/topicos/${id}?solicitanteId=${solicitanteId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const mensagem = await extrairMensagemErro(response, 'Não foi possível salvar as alterações.');
+      throw new Error(mensagem);
     }
     return response.json();
   },

@@ -13,11 +13,12 @@ import {
   UserMinus
 } from 'lucide-react';
 import { TopicCard, TOPIC_CHANGED_EVENT } from './TopicCard';
-import type { TopicProps } from './TopicCard';
+import type { TopicPatch, TopicProps } from './TopicCard';
 import { EditProfileModal } from './EditProfileModal';
 import mascoteModImg from '../assets/mascote_mod.png';
 import { useAuth } from '../context/AuthContext';
 import { api, getImagemUrl, type TopicoResponse, type Usuario } from '../services/api';
+import { mapResponseToTopicProps } from '../services/topicos';
 
 interface ProfileProps {
   onBackToFeed: () => void;
@@ -66,26 +67,11 @@ export function Profile({ onBackToFeed }: ProfileProps) {
         ]);
 
         const adaptar = (t: TopicoResponse): TopicProps => ({
-          id: String(t.id),
-          author: t.nomeAutor,
-          authorId: t.autorId,
-          course:
-            t.nomeAutor.trim().toLowerCase() === usuario.nome.trim().toLowerCase()
-              ? usuario.curso
-              : 'UERJ',
-          category: t.nomeCategoria,
-          title: t.titulo,
-          content: t.conteudo,
-          likesCount: t.votos ?? 0,
-          liked: t.curtido,
-          saved: t.salvo,
-          createdAt: new Date(t.dataCriacao).toLocaleDateString('pt-BR'),
-          initialComments: []
+          ...mapResponseToTopicProps(t),
+          createdAt: new Date(t.dataCriacao).toLocaleDateString('pt-BR')
         });
 
-        const criadosPorMim = todosTopicos.map(adaptar).filter(
-          (t) => t.author.trim().toLowerCase() === usuario.nome.trim().toLowerCase()
-        );
+        const criadosPorMim = todosTopicos.filter((t) => t.autorId === usuario.id).map(adaptar);
 
         setMeusTopicos(criadosPorMim);
         setTopicosSalvos(salvos.map(adaptar));
@@ -120,21 +106,20 @@ export function Profile({ onBackToFeed }: ProfileProps) {
     carregarUsuariosAdmin();
   }, [usuario, isModerador, activeTab]);
 
-  // Atualiza as listas do perfil imediatamente ao curtir ou salvar um tópico
+  // Atualiza as listas do perfil imediatamente ao curtir, salvar, comentar ou editar um tópico
   useEffect(() => {
     const handleTopicoAlterado = (event: Event) => {
-      const { id, votos, curtido, salvo } = (event as CustomEvent<TopicoResponse>).detail;
-      const topicoId = String(id);
+      const patch = (event as CustomEvent<TopicPatch>).detail;
       const atualizar = (t: TopicProps): TopicProps =>
-        t.id === topicoId ? { ...t, likesCount: votos, liked: curtido, saved: salvo } : t;
+        t.id === patch.id ? { ...t, ...patch } : t;
 
-      const salvoAgora = meusTopicos.find((t) => t.id === topicoId);
+      const salvoAgora = meusTopicos.find((t) => t.id === patch.id);
 
       setMeusTopicos((prev) => prev.map(atualizar));
       setTopicosSalvos((prev) => {
-        if (!salvo) return prev.filter((t) => t.id !== topicoId);
-        if (prev.some((t) => t.id === topicoId)) return prev.map(atualizar);
-        return salvoAgora ? [atualizar(salvoAgora), ...prev] : prev;
+        if (patch.saved === false) return prev.filter((t) => t.id !== patch.id);
+        if (prev.some((t) => t.id === patch.id)) return prev.map(atualizar);
+        return patch.saved && salvoAgora ? [atualizar(salvoAgora), ...prev] : prev;
       });
     };
 

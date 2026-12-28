@@ -7,33 +7,12 @@ import { Avisos } from './components/Avisos';
 import { AuthPage } from './components/AuthPage';
 import { CreateTopicModal } from './components/CreateTopicModal';
 import { RuMenuModal } from './components/RuMenuModal';
-import { TOPIC_CHANGED_EVENT, type TopicProps } from './components/TopicCard';
-import { api, CATEGORY_MAP, type TopicoResponse, type AvisoResponse } from './services/api';
+import { TOPIC_CHANGED_EVENT, type TopicPatch, type TopicProps } from './components/TopicCard';
+import { api, type AvisoResponse } from './services/api';
+import { mapFormToPayload, mapResponseToTopicProps, type TopicFormData } from './services/topicos';
 import { useAuth } from './context/AuthContext';
 import { Utensils, BookOpen, AlertCircle, Sparkles, MapPin, Loader2 } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
-
-function mapResponseToTopicProps(t: TopicoResponse, cursoPadrao = 'UERJ'): TopicProps {
-  return {
-    id: t.id.toString(),
-    author: t.nomeAutor,
-    authorId: t.autorId,
-    course: cursoPadrao,
-    category: t.nomeCategoria,
-    title: t.titulo,
-    content: t.conteudo,
-    likesCount: t.votos,
-    liked: t.curtido,
-    saved: t.salvo,
-    createdAt: new Date(t.dataCriacao).toLocaleDateString('pt-BR', {
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit'
-    }),
-    initialComments: []
-  };
-}
 
 export function App() {
   const { usuario, carregando: carregandoAuth } = useAuth();
@@ -55,14 +34,7 @@ export function App() {
       setLoading(true);
       setError(null);
       const data = await api.getTopicos(usuario.id);
-      setTopics(
-        data.map((t) =>
-          mapResponseToTopicProps(
-            t,
-            t.nomeAutor === usuario.nome ? usuario.curso : 'UERJ'
-          )
-        )
-      );
+      setTopics(data.map(mapResponseToTopicProps));
     } catch (err) {
       console.error(err);
       setError('Não foi possível conectar ao servidor Spring Boot. Verifique se o backend está rodando.');
@@ -104,16 +76,12 @@ export function App() {
     }
   }, [usuario, currentView]);
 
-  // Mantém curtidas e salvos do feed iguais aos do banco quando mudam em qualquer tela
+  // Mantém o feed atualizado quando um tópico muda em qualquer tela
   useEffect(() => {
     const handleTopicoAlterado = (event: Event) => {
-      const { id, votos, curtido, salvo } = (event as CustomEvent<TopicoResponse>).detail;
+      const patch = (event as CustomEvent<TopicPatch>).detail;
       setTopics(prev =>
-        prev.map(topic =>
-          topic.id === String(id)
-            ? { ...topic, likesCount: votos, liked: curtido, saved: salvo }
-            : topic
-        )
+        prev.map(topic => (topic.id === patch.id ? { ...topic, ...patch } : topic))
       );
     };
 
@@ -126,27 +94,14 @@ export function App() {
     setTopics(prev => prev.filter(topic => topic.id !== id));
   };
 
-  // Envia novo tópico para o Spring Boot utilizando o usuário autenticado
-  const handleCreateTopic = async (newTopicData: { title: string; category: string; content: string }) => {
+  // Envia novo tópico para o Spring Boot utilizando o usuário autenticado.
+  // Em caso de erro, o formulário continua aberto e mostra a mensagem.
+  const handleCreateTopic = async (dados: TopicFormData) => {
     if (!usuario) return;
 
-    try {
-      const categoriaId = CATEGORY_MAP[newTopicData.category] || 1;
-      
-      const payload = {
-        titulo: newTopicData.title,
-        conteudo: newTopicData.content,
-        usuarioId: usuario.id,
-        categoriaId: categoriaId
-      };
-
-      const topicoCriado = await api.criarTopico(payload);
-      setTopics(prev => [mapResponseToTopicProps(topicoCriado, usuario.curso), ...prev]);
-      setCurrentView('feed');
-    } catch (err) {
-      console.error(err);
-      alert('Erro ao publicar tópico no servidor!');
-    }
+    const topicoCriado = await api.criarTopico({ ...mapFormToPayload(dados), usuarioId: usuario.id });
+    setTopics(prev => [mapResponseToTopicProps(topicoCriado), ...prev]);
+    setCurrentView('feed');
   };
 
   return (
@@ -320,7 +275,7 @@ export function App() {
           <CreateTopicModal 
             isOpen={isCreateModalOpen} 
             onClose={() => setIsCreateModalOpen(false)}
-            onCreateTopic={handleCreateTopic}
+            onSubmit={handleCreateTopic}
           />
 
           <RuMenuModal

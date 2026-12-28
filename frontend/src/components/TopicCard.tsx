@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
-import { ThumbsUp, MessageSquare, Bookmark, Send, Loader2, Trash2 } from 'lucide-react';
+import { ThumbsUp, MessageSquare, Bookmark, Send, Loader2, Trash2, Pencil, Link as LinkIcon } from 'lucide-react';
 import { api, type ComentarioResponse, type TopicoResponse } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
+import { CreateTopicModal } from './CreateTopicModal';
+import { isLinkValido, mapFormToPayload, mapResponseToTopicProps, type TopicFormData } from '../services/topicos';
 
 export interface TopicProps {
   id: string;
@@ -11,6 +13,8 @@ export interface TopicProps {
   category: string;
   title: string;
   content: string;
+  link?: string;
+  commentsCount?: number;
   likesCount?: number;
   liked?: boolean;
   saved?: boolean;
@@ -23,11 +27,21 @@ interface ExtendedTopicProps extends TopicProps {
   onDeleteTopic?: (id: string) => void;
 }
 
-// Avisa as outras telas (feed e perfil) que as curtidas ou o salvamento de um tópico mudaram
+// Campos alterados de um tópico; os que não vierem continuam como estão
+export type TopicPatch = Pick<TopicProps, 'id'> & Partial<Omit<TopicProps, 'createdAt'>>;
+
+// Avisa as outras telas (feed e perfil) que um tópico mudou
 export const TOPIC_CHANGED_EVENT = 'connect:topic-changed';
 
-function notificarTopicoAlterado(topico: TopicoResponse) {
-  window.dispatchEvent(new CustomEvent<TopicoResponse>(TOPIC_CHANGED_EVENT, { detail: topico }));
+function notificarTopicoAlterado(patch: TopicPatch) {
+  window.dispatchEvent(new CustomEvent<TopicPatch>(TOPIC_CHANGED_EVENT, { detail: patch }));
+}
+
+// A data de criação não muda e cada tela a exibe em um formato, por isso fica fora do aviso
+function paraPatch(topico: TopicoResponse): TopicPatch {
+  const patch: TopicPatch & { createdAt?: string } = mapResponseToTopicProps(topico);
+  delete patch.createdAt;
+  return patch;
 }
 
 export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProps; onDeleteTopic?: (id: string) => void }) {
@@ -45,6 +59,8 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
     category = 'Geral',
     title = '',
     content = '',
+    link,
+    commentsCount = 0,
     likesCount = 0,
     liked = false,
     saved = false,
@@ -67,23 +83,29 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
   // Comentários e Modais de Exclusão
   const [showComments, setShowComments] = useState(false);
+  const [totalComments, setTotalComments] = useState<number>(commentsCount);
   const [comments, setComments] = useState<ComentarioResponse[]>([]);
   const [loadingComments, setLoadingComments] = useState(false);
   const [newCommentText, setNewCommentText] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
 
+  useEffect(() => {
+    setTotalComments(commentsCount);
+  }, [commentsCount]);
+
+  const atualizarTotalComentarios = (total: number) => {
+    setTotalComments(total);
+    notificarTopicoAlterado({ id, commentsCount: total });
+  };
+
+  const [isEditOpen, setIsEditOpen] = useState(false);
   const [isConfirmTopicOpen, setIsConfirmTopicOpen] = useState(false);
   const [isDeletingTopic, setIsDeletingTopic] = useState(false);
   const [commentIdToDelete, setCommentIdToDelete] = useState<number | null>(null);
   const [isDeletingComment, setIsDeletingComment] = useState(false);
 
   // Verificações de permissão
-  const isAuthor = Boolean(
-    usuario && (
-      (authorId && usuario.id === authorId) ||
-      usuario.nome.trim().toLowerCase() === author.trim().toLowerCase()
-    )
-  );
+  const isAuthor = Boolean(usuario && usuario.id === authorId);
   const isModerator = Boolean(usuario && (usuario.role === 'MODERADOR' || usuario.role === 'ADMIN'));
   const canDeleteTopic = isAuthor || isModerator;
 
@@ -99,7 +121,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
       const atualizado = await api.alternarSalvamento(Number(id), usuario.id);
       setIsSaved(atualizado.salvo);
-      notificarTopicoAlterado(atualizado);
+      notificarTopicoAlterado(paraPatch(atualizado));
     } catch (err) {
       console.error('Erro ao salvar tópico:', err);
       setIsSaved(estadoAnterior);
@@ -123,7 +145,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
       const atualizado = await api.alternarCurtida(Number(id), usuario.id);
       setLikes(atualizado.votos);
       setHasVoted(atualizado.curtido);
-      notificarTopicoAlterado(atualizado);
+      notificarTopicoAlterado(paraPatch(atualizado));
     } catch (err) {
       console.error('Erro ao curtir tópico:', err);
       setLikes(totalAnterior);
@@ -131,6 +153,14 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
     } finally {
       setIsVoting(false);
     }
+  };
+
+  // Editar o tópico (somente o autor). Em caso de erro, o formulário mostra a mensagem.
+  const handleEditTopic = async (dados: TopicFormData) => {
+    if (!usuario) return;
+
+    const atualizado = await api.atualizarTopico(Number(id), usuario.id, mapFormToPayload(dados));
+    notificarTopicoAlterado(paraPatch(atualizado));
   };
 
   // Abrir / Fechar gaveta de comentários
@@ -143,6 +173,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
         setLoadingComments(true);
         const data = await api.getComentarios(Number(id));
         setComments(data);
+        if (data.length !== totalComments) atualizarTotalComentarios(data.length);
       } catch (err) {
         console.error('Erro ao buscar comentários:', err);
       } finally {
@@ -163,6 +194,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
         usuarioId: usuario.id
       });
       setComments(prev => [...prev, novo]);
+      atualizarTotalComentarios(totalComments + 1);
       setNewCommentText('');
     } catch (err) {
       console.error('Erro ao enviar comentário:', err);
@@ -200,6 +232,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
       setIsDeletingComment(true);
       await api.deletarComentario(Number(id), commentIdToDelete);
       setComments(prev => prev.filter(c => c.id !== commentIdToDelete));
+      atualizarTotalComentarios(Math.max(0, totalComments - 1));
       setCommentIdToDelete(null);
     } catch (err) {
       console.error('Erro ao apagar comentário:', err);
@@ -223,9 +256,19 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
             </div>
           </div>
 
-          {/* Data e Botão de Deletar Tópico */}
+          {/* Data e Botões de Editar e Deletar Tópico */}
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-400 dark:text-zinc-500">{createdAt}</span>
+            {isAuthor && (
+              <button
+                onClick={() => setIsEditOpen(true)}
+                className="text-slate-400 dark:text-zinc-500 hover:text-uerj-blue dark:hover:text-yellow-400 hover:bg-slate-100 dark:hover:bg-[#27272a] p-1.5 rounded-lg transition-colors cursor-pointer"
+                title="Editar seu tópico"
+                aria-label="Editar seu tópico"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+            )}
             {canDeleteTopic && (
               <button
                 onClick={() => setIsConfirmTopicOpen(true)}
@@ -250,6 +293,18 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
         <div className="space-y-1.5">
           <h3 className="font-bold text-slate-900 dark:text-zinc-100 text-base leading-snug">{title}</h3>
           <p className="text-slate-600 dark:text-zinc-300 text-xs leading-relaxed">{content}</p>
+          {link && isLinkValido(link) && (
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={link}
+              className="inline-flex items-center gap-1.5 max-w-full text-xs font-semibold text-uerj-blue dark:text-yellow-400 hover:underline"
+            >
+              <LinkIcon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{link}</span>
+            </a>
+          )}
         </div>
 
         {/* Ações */}
@@ -276,7 +331,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
             }`}
           >
             <MessageSquare className="h-4 w-4" />
-            <span>{comments.length > 0 ? `${comments.length} respostas` : 'Comentários'}</span>
+            <span>{totalComments} {totalComments === 1 ? 'comentário' : 'comentários'}</span>
           </button>
 
           <button
@@ -331,9 +386,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
             ) : (
               <div className="space-y-2.5">
                 {comments.map(c => {
-                  const isCommentAuthor = Boolean(
-                    usuario && usuario.nome.trim().toLowerCase() === c.autorNome.trim().toLowerCase()
-                  );
+                  const isCommentAuthor = Boolean(usuario && usuario.id === c.autorId);
 
                   return (
                     <div key={c.id} className="bg-slate-50 dark:bg-[#242424] border border-slate-100 dark:border-zinc-700/60 p-3 rounded-xl space-y-1">
@@ -365,6 +418,16 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
           </div>
         )}
       </article>
+
+      {/* Formulário de edição, montado só quando aberto para sempre partir dos dados atuais */}
+      {isEditOpen && (
+        <CreateTopicModal
+          isOpen
+          onClose={() => setIsEditOpen(false)}
+          onSubmit={handleEditTopic}
+          initialData={{ title, category, content, link: link ?? '' }}
+        />
+      )}
 
       {/* Modal Estilizado de Exclusão de Tópico */}
       <ConfirmDeleteModal
