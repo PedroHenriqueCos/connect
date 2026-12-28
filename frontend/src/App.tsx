@@ -6,18 +6,21 @@ import { GuiaDisciplinas } from './components/GuiaDisciplinas';
 import { Avisos } from './components/Avisos';
 import { AuthPage } from './components/AuthPage';
 import { CreateTopicModal } from './components/CreateTopicModal';
+import { RuCard } from './components/RuCard';
 import { RuMenuModal } from './components/RuMenuModal';
 import { TOPIC_CHANGED_EVENT, type TopicPatch, type TopicProps } from './components/TopicCard';
-import { api, type AvisoResponse } from './services/api';
+import { api, type AvisoResponse, type DayMenuData } from './services/api';
 import { mapFormToPayload, mapResponseToTopicProps, type TopicFormData } from './services/topicos';
 import { useAuth } from './context/AuthContext';
-import { Utensils, BookOpen, AlertCircle, Sparkles, MapPin, Loader2 } from 'lucide-react';
+import { BookOpen, AlertCircle, Sparkles, Loader2 } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
 
 export function App() {
   const { usuario, carregando: carregandoAuth } = useAuth();
   const [topics, setTopics] = useState<TopicProps[]>([]);
   const [avisosRecentes, setAvisosRecentes] = useState<AvisoResponse[]>([]);
+  const [cardapio, setCardapio] = useState<DayMenuData[] | null>(null);
+  const [erroCardapio, setErroCardapio] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,6 +58,17 @@ export function App() {
     }
   };
 
+  // Carrega o cardápio exibido no cartão lateral
+  const carregarCardapio = async () => {
+    try {
+      setCardapio(await api.getCardapioSemana());
+      setErroCardapio(false);
+    } catch (err) {
+      console.error('Erro ao carregar o cardápio do RU:', err);
+      setErroCardapio(true);
+    }
+  };
+
   useEffect(() => {
     if (usuario) {
       carregarTopicos();
@@ -69,10 +83,11 @@ export function App() {
     }
   }, [usuario]);
 
-  // Atualiza a prévia da sidebar sempre que voltar para o feed
+  // Atualiza os cartões da sidebar sempre que voltar para o feed
   useEffect(() => {
     if (usuario && currentView === 'feed') {
       carregarAvisosRecentes();
+      carregarCardapio();
     }
   }, [usuario, currentView]);
 
@@ -194,31 +209,7 @@ export function App() {
                   </div>
 
                   {/* 2. Cardápio RU */}
-                  <div className="bg-gradient-to-br from-uerj-blue to-uerj-blue-dark text-white rounded-2xl p-5 shadow-sm border border-blue-900/20 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5 text-uerj-yellow font-bold text-sm">
-                        <Utensils className="h-4 w-4" />
-                        <h3 className="text-white">RU • UERJ Zona Oeste</h3>
-                      </div>
-                      <span className="text-[10px] font-bold text-blue-200 flex items-center gap-0.5">
-                        <MapPin className="h-3 w-3 text-uerj-yellow" /> Campo Grande
-                      </span>
-                    </div>
-                    <div className="text-xs space-y-2 text-blue-100 bg-white/10 p-3 rounded-xl border border-white/15">
-                      <p className="font-semibold text-white">Almoço de Hoje:</p>
-                      <p>Frango Grelhado ao Molho de Ervas ou Opção Vegana com Soja Refogada.</p>
-                      <div className="pt-1 flex items-center justify-between font-medium text-[11px] text-blue-200">
-                        <span>Fila estimada: ~15 min</span>
-                        <span className="text-emerald-300 font-bold bg-emerald-500/20 px-2 py-0.5 rounded-md">Aberto</span>
-                      </div>
-                    </div>
-                    <button 
-                      onClick={() => setIsRuModalOpen(true)}
-                      className="w-full text-center text-xs font-bold text-uerj-yellow hover:text-amber-300 py-1 cursor-pointer transition-colors"
-                    >
-                      Ver cardápio completo da semana →
-                    </button>
-                  </div>
+                  <RuCard cardapio={cardapio} erro={erroCardapio} onOpen={() => setIsRuModalOpen(true)} />
 
                   {/* 3. Avisos Institucionais */}
                   <div
@@ -279,6 +270,7 @@ export function App() {
           />
 
           <RuMenuModal
+            onMenuChange={setCardapio}
             isOpen={isRuModalOpen}
             onClose={() => setIsRuModalOpen(false)}
           />

@@ -5,6 +5,7 @@ import br.uerj.connect.dto.CardapioRuResponse
 import br.uerj.connect.service.CardapioRuService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 
@@ -32,8 +33,9 @@ class CardapioRuController(
     @PutMapping("/{id}/refeicao")
     fun atualizarRefeicao(
         @PathVariable id: Long,
-        @RequestBody request: AtualizarRefeicaoRequest
+        @RequestParam solicitanteId: Long,
+        @Valid @RequestBody request: AtualizarRefeicaoRequest
     ): ResponseEntity<CardapioRuResponse> {
-        return ResponseEntity.ok(service.atualizarRefeicao(id, request))
+        return ResponseEntity.ok(service.atualizarRefeicao(id, solicitanteId, request))
     }
 }

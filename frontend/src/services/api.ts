@@ -76,18 +76,13 @@ export interface DayMenuData {
   lunch: RefeicaoData;
   dinner: RefeicaoData;
   lastUpdatedBy: string;
-  lastUpdatedAt: string;
+  lastUpdatedAt: string | null;
   confirmations: number;
   queueStatus: 'Rápida (< 5 min)' | 'Moderada (~15 min)' | 'Longa (> 25 min)' | string;
 }
 
-export interface AtualizarRefeicaoPayload {
+export interface AtualizarRefeicaoPayload extends RefeicaoData {
   mealType: 'lunch' | 'dinner';
-  mainDish: string;
-  veganOption: string;
-  garnish: string;
-  dessert: string;
-  updatedBy: string;
 }
 
 export interface Usuario {
@@ -425,8 +420,8 @@ export const api = {
   },
 
   // Atualizar refeição do RU (Moderação)
-  async atualizarRefeicao(id: number, payload: AtualizarRefeicaoPayload): Promise<DayMenuData> {
-    const res = await fetch(`${API_BASE_URL}/ru/${id}/refeicao`, {
+  async atualizarRefeicao(id: number, solicitanteId: number, payload: AtualizarRefeicaoPayload): Promise<DayMenuData> {
+    const res = await fetch(`${API_BASE_URL}/ru/${id}/refeicao?solicitanteId=${solicitanteId}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -434,7 +429,8 @@ export const api = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      throw new Error('Falha ao salvar alterações da refeição');
+      const mensagem = await extrairMensagemErro(res, 'Não foi possível salvar o cardápio.');
+      throw new Error(mensagem);
     }
     return res.json();
   },

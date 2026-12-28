@@ -14,29 +14,40 @@ import {
   MapPin,
   Loader2
 } from 'lucide-react';
-import { api, type DayMenuData } from '../services/api';
+import { api, mensagemDeErro, type DayMenuData, type RefeicaoData } from '../services/api';
+import { formatarAtualizacao, getCardapioDoDia, getMomentoRu } from '../services/ru';
 import { useAuth } from '../context/AuthContext';
 
 interface RuMenuModalProps {
   isOpen: boolean;
   onClose: () => void;
   userRole?: 'student' | 'moderator' | 'admin';
+  // Avisa quem abriu a janela sempre que o cardápio é carregado ou alterado
+  onMenuChange?: (semana: DayMenuData[]) => void;
 }
 
-export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
+const CAMPOS_REFEICAO: { campo: keyof RefeicaoData; rotulo: string; largo?: boolean }[] = [
+  { campo: 'mainDish', rotulo: 'Prato Principal Regular:', largo: true },
+  { campo: 'veganOption', rotulo: 'Opção Vegetariana / Vegana:', largo: true },
+  { campo: 'garnish', rotulo: 'Guarnição:' },
+  { campo: 'sideDishes', rotulo: 'Acompanhamentos:' },
+  { campo: 'salad', rotulo: 'Salada:' },
+  { campo: 'dessert', rotulo: 'Sobremesa:' },
+];
+
+export function RuMenuModal({ isOpen, onClose, userRole, onMenuChange }: RuMenuModalProps) {
   const { usuario } = useAuth();
   const [menuList, setMenuList] = useState<DayMenuData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+  // Nulo quando nenhum dia está aberto (fim de semana)
+  const [selectedDayId, setSelectedDayId] = useState<number | null>(null);
   const [selectedMealType, setSelectedMealType] = useState<'lunch' | 'dinner'>('lunch');
   const [isEditing, setIsEditing] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
-  // Estados locais para edição
-  const [editMainDish, setEditMainDish] = useState('');
-  const [editVeganOption, setEditVeganOption] = useState('');
-  const [editGarnish, setEditGarnish] = useState('');
-  const [editDessert, setEditDessert] = useState('');
+  // Cópia da refeição em edição
+  const [editForm, setEditForm] = useState<RefeicaoData | null>(null);
 
   // Controlo de confirmações por ID de dia guardado no localStorage
   const [confirmedDays, setConfirmedDays] = useState<number[]>(() => {
@@ -53,21 +64,31 @@ export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
     async function carregarCardapio() {
       try {
         setLoading(true);
+        setErro(null);
+        setIsEditing(false);
         const data = await api.getCardapioSemana();
         setMenuList(data);
+        onMenuChange?.(data);
+
+        // Abre no dia e na refeição atuais
+        const momento = getMomentoRu();
+        setSelectedDayId(getCardapioDoDia(data, momento)?.id ?? null);
+        setSelectedMealType(momento.refeicao);
       } catch (err) {
         console.error('Erro ao carregar cardápio do RU:', err);
+        setErro(mensagemDeErro(err));
       } finally {
         setLoading(false);
       }
     }
 
     carregarCardapio();
-  }, [isOpen]);
+  }, [isOpen, onMenuChange]);
 
   if (!isOpen) return null;
 
-  const currentDay = menuList[selectedDayIndex];
+  const { ordemDia: ordemHoje, aberto } = getMomentoRu();
+  const currentDay = menuList.find((item) => item.id === selectedDayId);
   const activeMeal = currentDay 
     ? (selectedMealType === 'lunch' ? currentDay.lunch : currentDay.dinner) 
     : null;
@@ -76,53 +97,54 @@ export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
   const isModerator = usuario?.role === 'MODERADOR' || usuario?.role === 'ADMIN' || userRole === 'moderator' || userRole === 'admin';
   const hasConfirmedCurrentDay = currentDay ? confirmedDays.includes(currentDay.id) : false;
 
+  const aplicarAtualizacao = (atualizado: DayMenuData) => {
+    const semana = menuList.map(item => item.id === atualizado.id ? atualizado : item);
+    setMenuList(semana);
+    onMenuChange?.(semana);
+  };
+
   const handleConfirmMenu = async () => {
     if (!currentDay || hasConfirmedCurrentDay) return;
 
     try {
+      setErro(null);
       const atualizado = await api.confirmarCardapio(currentDay.id);
-      setMenuList(prev => prev.map(item => item.id === atualizado.id ? atualizado : item));
+      aplicarAtualizacao(atualizado);
       
       const novosConfirmados = [...confirmedDays, currentDay.id];
       setConfirmedDays(novosConfirmados);
       localStorage.setItem('@connect:confirmed_ru_days', JSON.stringify(novosConfirmados));
     } catch (err) {
       console.error(err);
-      alert('Não foi possível registrar a confirmação.');
+      setErro('Não foi possível registrar a confirmação.');
     }
   };
 
   const handleOpenEdit = () => {
     if (!activeMeal) return;
-    setEditMainDish(activeMeal.mainDish);
-    setEditVeganOption(activeMeal.veganOption);
-    setEditGarnish(activeMeal.garnish);
-    setEditDessert(activeMeal.dessert);
+    setEditForm({ ...activeMeal });
+    setErro(null);
     setIsEditing(true);
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentDay) return;
+    if (!currentDay || !editForm || !usuario) return;
 
     try {
       setSavingEdit(true);
-      const modNome = usuario?.nome ? `${usuario.nome} (Mod)` : 'Moderação Connect UERJ-ZO';
+      setErro(null);
 
-      const atualizado = await api.atualizarRefeicao(currentDay.id, {
-        mealType: selectedMealType,
-        mainDish: editMainDish,
-        veganOption: editVeganOption,
-        garnish: editGarnish,
-        dessert: editDessert,
-        updatedBy: modNome
+      const atualizado = await api.atualizarRefeicao(currentDay.id, usuario.id, {
+        ...editForm,
+        mealType: selectedMealType
       });
 
-      setMenuList(prev => prev.map(item => item.id === atualizado.id ? atualizado : item));
+      aplicarAtualizacao(atualizado);
       setIsEditing(false);
     } catch (err) {
       console.error(err);
-      alert('Erro ao guardar as alterações no cardápio.');
+      setErro(mensagemDeErro(err));
     } finally {
       setSavingEdit(false);
     }
@@ -148,8 +170,15 @@ export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-bold">Restaurante Universitário</h2>
-                <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> Aberto Hoje
+                <span
+                  className={`border text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
+                    aberto
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                      : 'bg-white/10 text-blue-100 border-white/20 dark:text-zinc-300'
+                  }`}
+                >
+                  {aberto ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                  {aberto ? 'Aberto agora' : 'Fechado agora'}
                 </span>
               </div>
               <p className="text-xs text-blue-200 dark:text-zinc-400 mt-0.5 flex items-center gap-1">
@@ -162,13 +191,14 @@ export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
           {/* Abas dos Dias da Semana */}
           {menuList.length > 0 && (
             <div className="flex items-center gap-2 mt-6 overflow-x-auto pb-1">
-              {menuList.map((item, index) => {
-                const isSelected = selectedDayIndex === index;
+              {menuList.map((item) => {
+                const isSelected = selectedDayId === item.id;
                 return (
                   <button
                     key={item.id}
                     onClick={() => {
-                      setSelectedDayIndex(index);
+                      setSelectedDayId(item.id);
+                      setErro(null);
                       setIsEditing(false);
                     }}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
@@ -177,13 +207,22 @@ export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
                         : 'bg-white/10 hover:bg-white/20 dark:bg-zinc-800/60 dark:hover:bg-zinc-800 text-white'
                     }`}
                   >
-                    {item.day.split('-')[0]}
+                    {item.day.split('-')[0]}{item.order === ordemHoje && ' (hoje)'}
                   </button>
                 );
               })}
             </div>
           )}
         </div>
+
+        {erro && (
+          <div
+            role="alert"
+            className="mx-6 my-4 rounded-xl px-4 py-3 text-xs font-medium border bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300"
+          >
+            {erro}
+          </div>
+        )}
 
         {loading ? (
           <div className="p-16 flex flex-col items-center justify-center gap-2 text-slate-400 dark:text-zinc-500">
@@ -192,7 +231,11 @@ export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
           </div>
         ) : !currentDay || !activeMeal ? (
           <div className="p-12 text-center text-xs text-slate-500 dark:text-zinc-400">
-            Nenhum cardápio disponível de momento.
+            {menuList.length === 0
+              ? 'Nenhum cardápio disponível no momento.'
+              : ordemHoje === null
+                ? 'Hoje não há cardápio: o RU funciona de segunda a sexta-feira. Escolha um dia acima para consultar a semana.'
+                : 'Nenhum cardápio cadastrado para hoje. Escolha um dia acima para consultar a semana.'}
           </div>
         ) : (
           <>
@@ -201,7 +244,7 @@ export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
               <div className="flex items-center gap-2 text-slate-600 dark:text-zinc-300">
                 <img src={mascoteModImg} alt="Moderação" className="w-5 h-5 object-contain" />
                 <span>
-                  Auditado por <strong className="text-slate-800 dark:text-zinc-100">{currentDay.lastUpdatedBy}</strong> ({currentDay.lastUpdatedAt})
+                  Atualizado por <strong className="text-slate-800 dark:text-zinc-100">{currentDay.lastUpdatedBy}</strong> ({formatarAtualizacao(currentDay.lastUpdatedAt)})
                 </span>
               </div>
 
@@ -277,7 +320,7 @@ export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
               </div>
 
               {/* Modo de Edição */}
-              {isEditing ? (
+              {isEditing && editForm ? (
                 <form onSubmit={handleSaveEdit} className="bg-slate-50 dark:bg-[#242424] p-5 rounded-2xl border border-blue-200 dark:border-zinc-700 space-y-4">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold text-uerj-blue dark:text-yellow-400 flex items-center gap-1.5">
@@ -294,57 +337,29 @@ export function RuMenuModal({ isOpen, onClose, userRole }: RuMenuModalProps) {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-zinc-200 mb-1">
-                        Prato Principal Regular:
-                      </label>
-                      <input
-                        type="text"
-                        value={editMainDish}
-                        onChange={(e) => setEditMainDish(e.target.value)}
-                        className="w-full bg-white dark:bg-[#1E1E1E] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400"
-                        required
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold text-emerald-800 dark:text-emerald-400 mb-1">
-                        Opção Vegetariana / Vegana:
-                      </label>
-                      <input
-                        type="text"
-                        value={editVeganOption}
-                        onChange={(e) => setEditVeganOption(e.target.value)}
-                        className="w-full bg-white dark:bg-[#1E1E1E] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 dark:focus:ring-emerald-500"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-zinc-200 mb-1">
-                        Guarnição:
-                      </label>
-                      <input
-                        type="text"
-                        value={editGarnish}
-                        onChange={(e) => setEditGarnish(e.target.value)}
-                        className="w-full bg-white dark:bg-[#1E1E1E] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-zinc-200 mb-1">
-                        Sobremesa:
-                      </label>
-                      <input
-                        type="text"
-                        value={editDessert}
-                        onChange={(e) => setEditDessert(e.target.value)}
-                        className="w-full bg-white dark:bg-[#1E1E1E] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400"
-                        required
-                      />
-                    </div>
+                    {CAMPOS_REFEICAO.map(({ campo, rotulo, largo }) => (
+                      <div key={campo} className={largo ? 'sm:col-span-2' : undefined}>
+                        <label
+                          htmlFor={`ru-${campo}`}
+                          className={`block text-[11px] font-bold mb-1 ${
+                            campo === 'veganOption'
+                              ? 'text-emerald-800 dark:text-emerald-400'
+                              : 'text-slate-700 dark:text-zinc-200'
+                          }`}
+                        >
+                          {rotulo}
+                        </label>
+                        <input
+                          id={`ru-${campo}`}
+                          type="text"
+                          value={editForm[campo]}
+                          onChange={(e) => setEditForm({ ...editForm, [campo]: e.target.value })}
+                          maxLength={255}
+                          className="w-full bg-white dark:bg-[#1E1E1E] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-uerj-blue dark:focus:ring-yellow-400"
+                          required
+                        />
+                      </div>
+                    ))}
                   </div>
 
                   <button

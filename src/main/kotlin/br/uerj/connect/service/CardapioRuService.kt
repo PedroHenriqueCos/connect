@@ -3,15 +3,20 @@ package br.uerj.connect.service
 import br.uerj.connect.dto.AtualizarRefeicaoRequest
 import br.uerj.connect.dto.CardapioRuResponse
 import br.uerj.connect.dto.RefeicaoDto
+import br.uerj.connect.exception.AcessoNegadoException
 import br.uerj.connect.model.CardapioRu
+import br.uerj.connect.model.Usuario
 import br.uerj.connect.repository.CardapioRuRepository
+import br.uerj.connect.repository.UsuarioRepository
 import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
 
 @Service
 class CardapioRuService(
-    private val repository: CardapioRuRepository
+    private val repository: CardapioRuRepository,
+    private val usuarioRepository: UsuarioRepository
 ) {
 
     @PostConstruct
@@ -123,6 +128,7 @@ class CardapioRuService(
         }
     }
 
+    @Transactional(readOnly = true)
     fun listarSemana(): List<CardapioRuResponse> {
         return repository.findAllByOrderByOrdemDiaAsc().map { toResponse(it) }
     }
@@ -138,33 +144,54 @@ class CardapioRuService(
     }
 
     @Transactional
-    fun atualizarRefeicao(id: Long, request: AtualizarRefeicaoRequest): CardapioRuResponse {
+    fun atualizarRefeicao(id: Long, solicitanteId: Long, request: AtualizarRefeicaoRequest): CardapioRuResponse {
+        val moderador = validarModerador(solicitanteId)
+
         val item = repository.findById(id).orElseThrow {
             IllegalArgumentException("Dia do cardápio não encontrado com ID: $id")
         }
 
-        val atualizado = if (request.mealType == "lunch") {
+        val comRefeicao = if (request.mealType == "lunch") {
             item.copy(
                 almocoPratoPrincipal = request.mainDish.trim(),
                 almocoOpcaoVegana = request.veganOption.trim(),
                 almocoGuarnicao = request.garnish.trim(),
-                almocoSobremesa = request.dessert.trim(),
-                auditadoPor = request.updatedBy.trim(),
-                auditadoEm = "Atualizado agora"
+                almocoAcompanhamentos = request.sideDishes.trim(),
+                almocoSalada = request.salad.trim(),
+                almocoSobremesa = request.dessert.trim()
             )
         } else {
             item.copy(
                 jantarPratoPrincipal = request.mainDish.trim(),
                 jantarOpcaoVegana = request.veganOption.trim(),
                 jantarGuarnicao = request.garnish.trim(),
-                jantarSobremesa = request.dessert.trim(),
-                auditadoPor = request.updatedBy.trim(),
-                auditadoEm = "Atualizado agora"
+                jantarAcompanhamentos = request.sideDishes.trim(),
+                jantarSalada = request.salad.trim(),
+                jantarSobremesa = request.dessert.trim()
             )
         }
 
-        val salvo = repository.save(atualizado)
+        // Autor e data são definidos pelo servidor, nunca pelo navegador
+        val salvo = repository.save(
+            comRefeicao.copy(
+                auditadoPor = moderador.nome,
+                moderador = moderador,
+                atualizadoEm = LocalDateTime.now()
+            )
+        )
         return toResponse(salvo)
+    }
+
+    private fun validarModerador(solicitanteId: Long): Usuario {
+        val solicitante = usuarioRepository.findById(solicitanteId).orElseThrow {
+            IllegalArgumentException("Usuário solicitante não encontrado.")
+        }
+
+        if (solicitante.role != "MODERADOR" && solicitante.role != "ADMIN") {
+            throw AcessoNegadoException("Apenas moderadores podem alterar o cardápio.")
+        }
+
+        return solicitante
     }
 
     private fun toResponse(entity: CardapioRu) = CardapioRuResponse(
@@ -187,8 +214,8 @@ class CardapioRuService(
             salad = entity.jantarSalada,
             dessert = entity.jantarSobremesa
         ),
-        lastUpdatedBy = entity.auditadoPor,
-        lastUpdatedAt = entity.auditadoEm,
+        lastUpdatedBy = entity.moderador?.nome ?: entity.auditadoPor,
+        lastUpdatedAt = entity.atualizadoEm,
         confirmations = entity.confirmacoes,
         queueStatus = entity.statusFila
     )
