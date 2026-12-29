@@ -4,8 +4,8 @@ import { API_BASE_URL, apiFetch } from './http';
 export interface MaterialDisciplina {
   id: number;
   titulo: string;
-  url: string;
-  descricao?: string;
+  url: string | null; // nulo quando a publicação tem só a descrição
+  descricao?: string | null;
   codigoDisciplina: string;
   tipo: 'LINK' | 'IMAGEM' | 'DOCUMENTO';
   autorId: number;
@@ -15,10 +15,10 @@ export interface MaterialDisciplina {
 
 export interface CriarMaterialPayload {
   titulo: string;
-  url: string;
-  descricao?: string;
+  url?: string;
+  descricao: string;
   codigoDisciplina: string;
-  tipo: 'LINK' | 'IMAGEM' | 'DOCUMENTO';
+  tipo?: 'LINK' | 'IMAGEM' | 'DOCUMENTO';
 }
 
 const PREFIXO_ARQUIVOS = `${API_BASE_URL}/uploads/files/`;
@@ -77,11 +77,12 @@ export const materialService = {
 
   // Indica se o material é um arquivo guardado no nosso servidor, e não um link externo
   ehArquivoEnviado(material: MaterialDisciplina): boolean {
-    return material.url.startsWith(PREFIXO_ARQUIVOS);
+    return material.url?.startsWith(PREFIXO_ARQUIVOS) ?? false;
   },
 
   // Mostra imagens e PDF em outra aba e baixa os demais formatos
   async abrirArquivo(material: MaterialDisciplina): Promise<void> {
+    if (!material.url) return;
     const nome = material.url.slice(PREFIXO_ARQUIVOS.length);
     const extensao = nome.split('.').pop()?.toLowerCase() ?? '';
 

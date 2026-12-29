@@ -11,6 +11,7 @@ import {
   Calendar,
   User,
   Upload,
+  MessageSquare,
   CheckCircle2,
   X
 } from 'lucide-react';
@@ -23,6 +24,8 @@ interface DisciplinaDetalhesProps {
   disciplina: Disciplina;
   onBack: () => void;
 }
+
+type Anexo = 'NENHUM' | 'LINK' | 'IMAGEM' | 'DOCUMENTO';
 
 const TAMANHO_MAXIMO = 20 * 1024 * 1024; // 20 MB
 
@@ -37,7 +40,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
   const [url, setUrl] = useState('');
   const [ficheiroSelecionado, setFicheiroSelecionado] = useState<File | null>(null);
   const [descricao, setDescricao] = useState('');
-  const [tipo, setTipo] = useState<'LINK' | 'IMAGEM' | 'DOCUMENTO'>('LINK');
+  const [tipo, setTipo] = useState<Anexo>('NENHUM');
   const [submitting, setSubmitting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -58,7 +61,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
     carregarMateriais();
   }, [disciplina.codigo]);
 
-  const handleTipoChange = (novoTipo: 'LINK' | 'IMAGEM' | 'DOCUMENTO') => {
+  const handleTipoChange = (novoTipo: Anexo) => {
     setTipo(novoTipo);
     setUrl('');
     setFicheiroSelecionado(null);
@@ -80,39 +83,42 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!titulo.trim()) return;
+    if (!titulo.trim() || !descricao.trim()) {
+      alert('Preencha o título e a descrição.');
+      return;
+    }
 
     try {
       setSubmitting(true);
       let urlFinal = url.trim();
 
       // Se for imagem ou documento vindo do computador, faz upload primeiro
-      if (tipo !== 'LINK') {
+      if (tipo === 'IMAGEM' || tipo === 'DOCUMENTO') {
         if (!ficheiroSelecionado) {
-          alert('Por favor, selecione um ficheiro do seu computador.');
+          alert('Selecione um arquivo do seu computador ou escolha "Sem anexo".');
           setSubmitting(false);
           return;
         }
         urlFinal = await materialService.fazerUploadArquivo(ficheiroSelecionado);
-      } else if (!urlFinal) {
-        alert('Por favor, introduza o link do material.');
+      } else if (tipo === 'LINK' && !urlFinal) {
+        alert('Informe o link ou escolha "Sem anexo".');
         setSubmitting(false);
         return;
       }
 
       await materialService.criarMaterial({
         titulo: titulo.trim(),
-        url: urlFinal,
-        descricao: descricao.trim() || undefined,
+        url: urlFinal || undefined,
+        descricao: descricao.trim(),
         codigoDisciplina: disciplina.codigo,
-        tipo
+        tipo: tipo === 'NENHUM' ? undefined : tipo
       });
 
       setTitulo('');
       setUrl('');
       setFicheiroSelecionado(null);
       setDescricao('');
-      setTipo('LINK');
+      setTipo('NENHUM');
       setShowModal(false);
       await carregarMateriais();
     } catch (err) {
@@ -124,7 +130,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
   };
 
   const handleExcluir = async (materialId: number) => {
-    if (!window.confirm('Tem a certeza de que deseja apagar este material?')) return;
+    if (!window.confirm('Tem certeza de que deseja excluir esta publicação?')) return;
     try {
       await materialService.excluirMaterial(materialId);
       setMateriais(prev => prev.filter(m => m.id !== materialId));
@@ -186,7 +192,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
             {disciplina.nome}
           </h1>
           <p className="text-blue-100 dark:text-zinc-400 text-xs sm:text-sm mt-2 max-w-xl">
-            Espaço colaborativo para partilha de apontamentos, resumos, provas antigas e hiperligações para esta cadeira.
+            Espaço colaborativo para falar sobre a disciplina e compartilhar dicas, resumos, provas antigas e links.
           </p>
         </div>
 
@@ -195,7 +201,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-uerj-yellow hover:bg-yellow-400 dark:bg-yellow-400 dark:hover:bg-yellow-300 text-slate-900 dark:text-zinc-950 font-bold text-xs transition-colors shadow-sm shrink-0 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          Partilhar Material
+          Compartilhar
         </button>
       </div>
 
@@ -204,7 +210,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl shadow-xl border border-slate-100 dark:border-[#2F2F2F] w-full max-w-md p-6 space-y-4 my-8 transition-colors">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-100">Adicionar Material à Matéria</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-100">Compartilhar sobre a Disciplina</h2>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
@@ -216,11 +222,11 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
 
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Título do Conteúdo</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Título</label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Resumo de Ponteiros e Structs"
+                  placeholder="Ex: Como estudar para a P1"
                   value={titulo}
                   onChange={e => setTitulo(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-[#242424] text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-uerj-blue dark:focus:border-yellow-400 transition-all"
@@ -228,22 +234,35 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Tipo de Material</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Descrição</label>
+                <textarea
+                  required
+                  rows={4}
+                  placeholder="Conte como é a disciplina, dê dicas de estudo ou explique o material..."
+                  value={descricao}
+                  onChange={e => setDescricao(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-[#242424] text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-uerj-blue dark:focus:border-yellow-400 resize-none transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Anexo (opcional)</label>
                 <select
                   value={tipo}
-                  onChange={e => handleTipoChange(e.target.value as any)}
+                  onChange={e => handleTipoChange(e.target.value as Anexo)}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-[#242424] text-xs text-slate-800 dark:text-zinc-100 focus:outline-none focus:border-uerj-blue dark:focus:border-yellow-400 cursor-pointer transition-all"
                 >
+                  <option value="NENHUM" className="bg-white dark:bg-[#242424]">Sem anexo</option>
                   <option value="LINK" className="bg-white dark:bg-[#242424]">Link / Google Drive</option>
                   <option value="IMAGEM" className="bg-white dark:bg-[#242424]">Foto / Imagem do PC</option>
                   <option value="DOCUMENTO" className="bg-white dark:bg-[#242424]">PDF / Documento do PC</option>
                 </select>
               </div>
 
-              {/* Campo dinâmico: Link manual ou Seleção de ficheiro local */}
-              {tipo === 'LINK' ? (
+              {/* Campo do anexo: link, arquivo do computador ou nenhum */}
+              {tipo === 'NENHUM' ? null : tipo === 'LINK' ? (
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Hiperligação / URL</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Link</label>
                   <input
                     type="url"
                     required
@@ -261,7 +280,6 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                   <input
                     ref={fileInputRef}
                     type="file"
-                    required
                     accept={tipo === 'IMAGEM' ? '.jpg,.jpeg,.png,.webp,.gif' : '.pdf,.doc,.docx,.txt,.zip,.rar'}
                     onChange={handleEscolherArquivo}
                     className="hidden"
@@ -287,17 +305,6 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Descrição Breve (opcional)</label>
-                <textarea
-                  rows={2}
-                  placeholder="Adicione orientações sobre este ficheiro..."
-                  value={descricao}
-                  onChange={e => setDescricao(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-[#242424] text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-uerj-blue dark:focus:border-yellow-400 resize-none transition-all"
-                />
-              </div>
-
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#2F2F2F]">
                 <button
                   type="button"
@@ -321,7 +328,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
 
       {/* Lista de Materiais */}
       <div className="space-y-3">
-        <h2 className="text-sm font-bold text-slate-800 dark:text-zinc-100">Materiais Partilhados pelos Estudantes</h2>
+        <h2 className="text-sm font-bold text-slate-800 dark:text-zinc-100">Publicações dos Estudantes</h2>
 
         {loading ? (
           <div className="bg-white dark:bg-[#1E1E1E] p-8 rounded-2xl border border-slate-100 dark:border-[#2F2F2F] text-center text-xs text-slate-500 dark:text-zinc-400">
@@ -337,14 +344,14 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-[#242424] text-[11px] font-semibold text-slate-700 dark:text-zinc-200 border border-transparent dark:border-zinc-700">
-                      {getIconeTipo(mat.tipo)}
-                      {mat.tipo}
+                      {mat.url ? getIconeTipo(mat.tipo) : <MessageSquare className="h-4 w-4 text-uerj-blue dark:text-yellow-400" />}
+                      {mat.url ? mat.tipo : 'RELATO'}
                     </span>
 
                     {podeExcluir(mat) && (
                       <button
                         onClick={() => handleExcluir(mat.id)}
-                        title="Eliminar material"
+                        title="Excluir publicação"
                         className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-zinc-500 dark:hover:text-red-400 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -354,7 +361,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
 
                   <h3 className="text-xs font-bold text-slate-900 dark:text-zinc-100 mb-1">{mat.titulo}</h3>
                   {mat.descricao && (
-                    <p className="text-[11px] text-slate-600 dark:text-zinc-400 mb-3 leading-relaxed">{mat.descricao}</p>
+                    <p className="text-[11px] text-slate-600 dark:text-zinc-400 mb-3 leading-relaxed whitespace-pre-line break-words">{mat.descricao}</p>
                   )}
                 </div>
 
@@ -374,7 +381,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                       Ver Ficheiro
                       <ExternalLink className="h-3 w-3" />
                     </button>
-                  ) : /^https?:\/\//i.test(mat.url) ? (
+                  ) : mat.url && /^https?:\/\//i.test(mat.url) ? (
                     <a
                       href={mat.url}
                       target="_blank"
@@ -391,7 +398,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
           </div>
         ) : (
           <div className="bg-white dark:bg-[#1E1E1E] p-8 rounded-2xl border border-slate-100 dark:border-[#2F2F2F] text-center text-xs text-slate-500 dark:text-zinc-400">
-            Ainda não há materiais partilhados para esta cadeira. Seja o primeiro a partilhar!
+            Ainda não há publicações sobre esta disciplina. Seja o primeiro a compartilhar!
           </div>
         )}
       </div>

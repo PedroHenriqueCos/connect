@@ -11,10 +11,11 @@ data class CriarMaterialRequest(
     @field:Size(max = 255, message = "O título deve ter no máximo 255 caracteres.")
     val titulo: String,
 
-    @field:NotBlank(message = "Informe o link ou envie o arquivo do material.")
+    // Opcional: o aluno pode falar da disciplina sem ter link, arquivo ou foto
     @field:Size(max = 1000, message = "O link deve ter no máximo 1000 caracteres.")
-    val url: String,
+    val url: String? = null,
 
+    @field:NotBlank(message = "Informe a descrição.")
     val descricao: String? = null,
 
     @field:NotBlank(message = "Informe a disciplina do material.")
@@ -27,7 +28,7 @@ data class CriarMaterialRequest(
 data class MaterialResponse(
     val id: Long,
     val titulo: String,
-    val url: String,
+    val url: String?,
     val descricao: String?,
     val codigoDisciplina: String,
     val tipo: TipoMaterial,
@@ -39,7 +40,7 @@ data class MaterialResponse(
 fun MaterialDisciplina.toResponse() = MaterialResponse(
     id = this.id,
     titulo = this.titulo,
-    url = this.url,
+    url = this.url.ifBlank { null },
     descricao = this.descricao,
     codigoDisciplina = this.codigoDisciplina,
     tipo = this.tipo,

@@ -19,6 +19,7 @@ data class MaterialDisciplina(
     @Column(nullable = false)
     val titulo: String,
 
+    // Fica vazia quando a publicação tem só a descrição
     @Column(nullable = false, length = 1000)
     val url: String,
 

@@ -20,6 +20,7 @@ import br.uerj.connect.service.SendGridEmailService
 import br.uerj.connect.service.TokenService
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -231,15 +232,36 @@ class SegurancaApiTest @Autowired constructor(
             .andExpect(status().isCreated).andExpect(jsonPath("$.autorId").value(bruno.id))
         chamar("POST", "/api/topicos/${topico.id}/comentarios", bruno, """{"conteudo":"Oi",$truque}""")
             .andExpect(status().isCreated).andExpect(jsonPath("$.autorId").value(bruno.id))
-        chamar("POST", "/api/materiais", bruno, """{"titulo":"M","url":"https://a.b","codigoDisciplina":"D1",$truque}""")
+        chamar("POST", "/api/materiais", bruno, """{"titulo":"M","descricao":"D","url":"https://a.b","codigoDisciplina":"D1",$truque}""")
             .andExpect(status().isCreated).andExpect(jsonPath("$.autorId").value(bruno.id))
-        chamar("POST", "/api/materiais", bruno, """{"titulo":"M","url":"javascript:alert(1)","codigoDisciplina":"D1"}""")
+        chamar("POST", "/api/materiais", bruno, """{"titulo":"M","descricao":"D","url":"javascript:alert(1)","codigoDisciplina":"D1"}""")
             .andExpect(status().isBadRequest)
 
         chamar("POST", "/api/topicos/${topico.id}/curtir?usuarioId=${ana.id}", bruno).andExpect(status().isOk)
         chamar("POST", "/api/topicos/${topico.id}/salvar?usuarioId=${ana.id}", bruno).andExpect(status().isOk)
         chamar("GET", "/api/topicos/salvos?usuarioId=${bruno.id}", ana).andExpect(jsonPath("$.length()").value(0))
         chamar("GET", "/api/topicos/salvos", bruno).andExpect(jsonPath("$.length()").value(1))
+    }
+
+    @Test
+    fun `publicacao na disciplina exige descricao e aceita ficar sem link`() {
+        fun publicar(campos: String) =
+            chamar("POST", "/api/materiais", bruno, """{"titulo":"Como é a prova","codigoDisciplina":"D2"$campos}""")
+
+        for (semLink in listOf("", ""","url":null""", ""","url":"  """")) {
+            publicar(""","descricao":" Estude as listas. ","tipo":"IMAGEM"$semLink""").andExpect(status().isCreated)
+                .andExpect(jsonPath("$.descricao").value("Estude as listas."))
+                .andExpect(jsonPath("$.url").value(nullValue()))
+                .andExpect(jsonPath("$.tipo").value("LINK"))
+        }
+        publicar(""","descricao":"Resumo","url":"https://uerj.br"""").andExpect(status().isCreated)
+            .andExpect(jsonPath("$.url").value("https://uerj.br"))
+
+        for (semDescricao in listOf("", ""","descricao":null""", ""","descricao":"  """")) {
+            publicar(""","url":"https://uerj.br"$semDescricao""").andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value("Informe a descrição."))
+        }
+        chamar("GET", "/api/materiais?disciplina=D2", ana).andExpect(jsonPath("$.length()").value(4))
     }
 
     @Test

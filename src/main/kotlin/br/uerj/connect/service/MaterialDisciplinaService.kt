@@ -5,6 +5,7 @@ import br.uerj.connect.dto.MaterialResponse
 import br.uerj.connect.dto.toResponse
 import br.uerj.connect.exception.NaoEncontradoException
 import br.uerj.connect.model.MaterialDisciplina
+import br.uerj.connect.model.TipoMaterial
 import br.uerj.connect.repository.MaterialDisciplinaRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -23,12 +24,14 @@ class MaterialDisciplinaService(
 
     @Transactional
     fun criarMaterial(autorId: Long, req: CriarMaterialRequest): MaterialResponse {
+        val url = req.url?.takeIf { it.isNotBlank() }?.let { ValidadorDeLink.validar(it) }
+
         val novoMaterial = MaterialDisciplina(
             titulo = req.titulo.trim(),
-            url = ValidadorDeLink.validar(req.url),
-            descricao = req.descricao,
+            url = url.orEmpty(),
+            descricao = req.descricao?.trim(),
             codigoDisciplina = req.codigoDisciplina,
-            tipo = req.tipo,
+            tipo = if (url == null) TipoMaterial.LINK else req.tipo,
             autor = permissaoService.buscarUsuario(autorId)
         )
 

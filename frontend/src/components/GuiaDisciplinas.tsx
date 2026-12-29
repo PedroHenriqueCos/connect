@@ -65,7 +65,7 @@ export function GuiaDisciplinas({ onBackToFeed }: GuiaDisciplinasProps) {
             Guia de Disciplinas • UERJ-ZO
           </h1>
           <p className="text-blue-100 dark:text-zinc-400 text-xs sm:text-sm mt-2 leading-relaxed">
-            Selecione uma disciplina para acessar o mural colaborativo de resumos, materiais de apoio, anotações e provas anteriores compartilhados pelos estudantes.
+            Selecione uma disciplina para acessar o mural colaborativo de relatos, resumos, materiais de apoio, anotações e provas anteriores compartilhados pelos estudantes.
           </p>
         </div>
       </div>
@@ -133,7 +133,7 @@ export function GuiaDisciplinas({ onBackToFeed }: GuiaDisciplinasProps) {
               <div className="pt-4 mt-3 border-t border-slate-100 dark:border-[#2F2F2F] flex items-center justify-between">
                 <span className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1">
                   <FolderGit2 className="h-3.5 w-3.5 text-uerj-blue dark:text-yellow-400" />
-                  Ver materiais e links
+                  Ver relatos e materiais
                 </span>
 
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-uerj-blue dark:text-yellow-400 group-hover:translate-x-1 transition-transform">
