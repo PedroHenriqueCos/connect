@@ -257,7 +257,7 @@ export function RuMenuModal({ isOpen, onClose, onMenuChange }: RuMenuModalProps)
                   }`}
                 >
                   <ThumbsUp className="h-3 w-3" />
-                  <span>{hasConfirmedCurrentDay ? 'Confirmado por si!' : `Confirmar Cardápio (${currentDay.confirmations})`}</span>
+                  <span>{hasConfirmedCurrentDay ? 'Você confirmou!' : `Confirmar Cardápio (${currentDay.confirmations})`}</span>
                 </button>
 
                 {isModerator && (
