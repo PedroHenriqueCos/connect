@@ -39,3 +39,6 @@ out/
 ### Kotlin ###
 .kotlin
 .env
+
+### Arquivos enviados pelos usuários ###
+/uploads/
