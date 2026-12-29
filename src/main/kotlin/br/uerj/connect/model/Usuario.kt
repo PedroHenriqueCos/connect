@@ -37,5 +37,5 @@ data class Usuario(
     val bannerUrl: String? = null,
 
     @Column(nullable = false)
-    val role: String = "ALUNO"
+    val role: String = Papel.ALUNO
 )

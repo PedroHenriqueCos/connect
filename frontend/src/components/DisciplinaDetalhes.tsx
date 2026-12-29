@@ -15,19 +15,19 @@ import {
   X
 } from 'lucide-react';
 import { type Disciplina } from '../data/disciplinasData';
+import { useAuth } from '../context/AuthContext';
+import { mensagemDeErro } from '../services/api';
 import { materialService, type MaterialDisciplina } from '../services/materialService';
 
 interface DisciplinaDetalhesProps {
   disciplina: Disciplina;
   onBack: () => void;
-  currentUser?: {
-    id: number;
-    nome: string;
-    role: string;
-  };
 }
 
-export function DisciplinaDetalhes({ disciplina, onBack, currentUser = { id: 1, nome: 'Pedro', role: 'ALUNO' } }: DisciplinaDetalhesProps) {
+const TAMANHO_MAXIMO = 20 * 1024 * 1024; // 20 MB
+
+export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesProps) {
+  const { usuario } = useAuth();
   const [materiais, setMateriais] = useState<MaterialDisciplina[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -67,6 +67,17 @@ export function DisciplinaDetalhes({ disciplina, onBack, currentUser = { id: 1, 
     }
   };
 
+  const handleEscolherArquivo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const arquivo = e.target.files?.[0] || null;
+    if (arquivo && arquivo.size > TAMANHO_MAXIMO) {
+      alert('O arquivo deve ter no máximo 20 MB.');
+      e.target.value = '';
+      setFicheiroSelecionado(null);
+      return;
+    }
+    setFicheiroSelecionado(arquivo);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!titulo.trim()) return;
@@ -94,8 +105,7 @@ export function DisciplinaDetalhes({ disciplina, onBack, currentUser = { id: 1, 
         url: urlFinal,
         descricao: descricao.trim() || undefined,
         codigoDisciplina: disciplina.codigo,
-        tipo,
-        usuarioId: currentUser.id
+        tipo
       });
 
       setTitulo('');
@@ -106,7 +116,7 @@ export function DisciplinaDetalhes({ disciplina, onBack, currentUser = { id: 1, 
       setShowModal(false);
       await carregarMateriais();
     } catch (err) {
-      alert('Erro ao publicar o material. Tente novamente.');
+      alert(mensagemDeErro(err));
       console.error(err);
     } finally {
       setSubmitting(false);
@@ -116,18 +126,26 @@ export function DisciplinaDetalhes({ disciplina, onBack, currentUser = { id: 1, 
   const handleExcluir = async (materialId: number) => {
     if (!window.confirm('Tem a certeza de que deseja apagar este material?')) return;
     try {
-      await materialService.excluirMaterial(materialId, currentUser.id);
+      await materialService.excluirMaterial(materialId);
       setMateriais(prev => prev.filter(m => m.id !== materialId));
     } catch (err) {
-      alert('Não foi possível remover o material ou não tem permissão.');
+      alert(mensagemDeErro(err));
       console.error(err);
     }
   };
 
   const podeExcluir = (mat: MaterialDisciplina) => {
-    const isAutor = mat.autorId === currentUser.id;
-    const isModerador = currentUser.role === 'MODERADOR' || currentUser.role === 'ADMIN';
-    return isAutor || isModerador;
+    return usuario?.id === mat.autorId || usuario?.role === 'MODERADOR';
+  };
+
+  // Os arquivos exigem login, então são baixados com o token em vez de abertos por um link comum
+  const handleAbrirArquivo = async (mat: MaterialDisciplina) => {
+    try {
+      await materialService.abrirArquivo(mat);
+    } catch (err) {
+      alert(mensagemDeErro(err));
+      console.error(err);
+    }
   };
 
   const getIconeTipo = (t: string) => {
@@ -238,14 +256,14 @@ export function DisciplinaDetalhes({ disciplina, onBack, currentUser = { id: 1, 
               ) : (
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">
-                    Selecionar ficheiro do computador ({tipo === 'IMAGEM' ? 'PNG, JPG, WEBP' : 'PDF, DOCX, TXT'})
+                    Selecionar ficheiro do computador ({tipo === 'IMAGEM' ? 'PNG, JPG, WEBP, GIF' : 'PDF, DOC, DOCX, TXT, ZIP, RAR'})
                   </label>
                   <input
                     ref={fileInputRef}
                     type="file"
                     required
-                    accept={tipo === 'IMAGEM' ? 'image/*' : '.pdf,.doc,.docx,.txt,.zip,.rar'}
-                    onChange={e => setFicheiroSelecionado(e.target.files?.[0] || null)}
+                    accept={tipo === 'IMAGEM' ? '.jpg,.jpeg,.png,.webp,.gif' : '.pdf,.doc,.docx,.txt,.zip,.rar'}
+                    onChange={handleEscolherArquivo}
                     className="hidden"
                     id="file-upload-input"
                   />
@@ -347,15 +365,26 @@ export function DisciplinaDetalhes({ disciplina, onBack, currentUser = { id: 1, 
                     <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {new Date(mat.dataCriacao).toLocaleDateString('pt-PT')}</span>
                   </div>
 
-                  <a
-                    href={mat.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-bold text-uerj-blue hover:text-uerj-blue-dark dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors"
-                  >
-                    {mat.tipo === 'LINK' ? 'Abrir' : 'Ver Ficheiro'}
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  {materialService.ehArquivoEnviado(mat) ? (
+                    <button
+                      type="button"
+                      onClick={() => handleAbrirArquivo(mat)}
+                      className="inline-flex items-center gap-1 font-bold text-uerj-blue hover:text-uerj-blue-dark dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors cursor-pointer"
+                    >
+                      Ver Ficheiro
+                      <ExternalLink className="h-3 w-3" />
+                    </button>
+                  ) : /^https?:\/\//i.test(mat.url) ? (
+                    <a
+                      href={mat.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-bold text-uerj-blue hover:text-uerj-blue-dark dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors"
+                    >
+                      Abrir
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : null}
                 </div>
               </div>
             ))}

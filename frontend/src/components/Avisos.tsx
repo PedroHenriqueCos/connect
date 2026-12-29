@@ -41,9 +41,7 @@ function ordenarAvisos(lista: AvisoResponse[]): AvisoResponse[] {
 
 export function Avisos({ onBackToFeed }: AvisosProps) {
   const { usuario } = useAuth();
-  const isModerador = Boolean(
-    usuario && (usuario.role === 'MODERADOR' || usuario.role === 'ADMIN')
-  );
+  const isModerador = usuario?.role === 'MODERADOR';
 
   const [avisos, setAvisos] = useState<AvisoResponse[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -123,7 +121,7 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
       setErro(null);
 
       if (avisoEditandoId !== null) {
-        const atualizado = await api.atualizarAviso(avisoEditandoId, usuario.id, {
+        const atualizado = await api.atualizarAviso(avisoEditandoId, {
           titulo: titulo.trim(),
           conteudo: conteudo.trim(),
           categoria,
@@ -133,7 +131,7 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
           ordenarAvisos(prev.map((item) => (item.id === avisoEditandoId ? atualizado : item)))
         );
       } else {
-        const criado = await api.criarAviso(usuario.id, {
+        const criado = await api.criarAviso({
           titulo: titulo.trim(),
           conteudo: conteudo.trim(),
           categoria,
@@ -157,7 +155,7 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
     try {
       setExcluindo(true);
       setErro(null);
-      await api.deletarAviso(avisoParaExcluir.id, usuario.id);
+      await api.deletarAviso(avisoParaExcluir.id);
       setAvisos((prev) => prev.filter((item) => item.id !== avisoParaExcluir.id));
       setAvisoParaExcluir(null);
     } catch (err) {

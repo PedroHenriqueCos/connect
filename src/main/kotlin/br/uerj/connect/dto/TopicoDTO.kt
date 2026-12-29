@@ -13,9 +13,6 @@ data class CriarTopicoRequest(
     @field:NotBlank(message = "O conteúdo não pode ser vazio")
     val conteudo: String,
 
-    @field:NotNull(message = "O ID do autor é obrigatório")
-    val usuarioId: Long,
-
     @field:NotNull(message = "O ID da categoria é obrigatório")
     val categoriaId: Long,
 

@@ -1,12 +1,17 @@
 package br.uerj.connect.service
 
+import br.uerj.connect.exception.EmailIndisponivelException
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
+import org.springframework.web.util.HtmlUtils
 import tools.jackson.databind.ObjectMapper
+import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
 
 @Service
 class SendGridEmailService(
@@ -14,14 +19,21 @@ class SendGridEmailService(
     @Value("\${sendgrid.api.key}")
     private val apiKey: String,
     @Value("\${sendgrid.from.email}")
-    private val fromEmail: String
+    private val fromEmail: String,
+    @Value("\${sendgrid.api.url:https://api.sendgrid.com/v3/mail/send}")
+    private val apiUrl: String
 ) {
-    private val httpClient: HttpClient = HttpClient.newHttpClient()
+    private val log = LoggerFactory.getLogger(javaClass)
+    private val httpClient: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
 
     fun enviarCodigoVerificacao(destinatarioEmail: String, nomeAluno: String, codigoOtp: String) {
         if (apiKey.isBlank() || fromEmail.isBlank()) {
-            throw IllegalStateException("Credenciais do SendGrid não configuradas no ambiente.")
+            log.error("Credenciais do SendGrid não configuradas no ambiente.")
+            throw emailIndisponivel()
         }
+
+        // O nome é digitado por quem se cadastra: sem o escape, poderia inserir HTML no e-mail
+        val nomeSeguro = HtmlUtils.htmlEscape(nomeAluno, "UTF-8")
 
         val htmlConteudo = """
             <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;">
@@ -30,7 +42,7 @@ class SendGridEmailService(
                 <p style="color: #facc15; margin: 6px 0 0; font-size: 12px; font-weight: bold;">Verificação de Cadastro Acadêmico</p>
               </div>
               <div style="padding: 28px 24px; background-color: #ffffff; color: #1e293b;">
-                <p style="font-size: 15px; margin-top: 0;">Olá, <strong>$nomeAluno</strong>! Boas-vindas ao <strong>Connect UERJ</strong>.</p>
+                <p style="font-size: 15px; margin-top: 0;">Olá, <strong>$nomeSeguro</strong>! Boas-vindas ao <strong>Connect UERJ</strong>.</p>
                 <p style="font-size: 14px; line-height: 1.6; color: #334155;">
                   Falta pouco para você acessar nossa plataforma colaborativa e acompanhar fóruns, avisos acadêmicos, cardápio do RU e materiais compartilhados pelos estudantes.
                 </p>
@@ -76,16 +88,27 @@ class SendGridEmailService(
         val jsonBody = objectMapper.writeValueAsString(payload)
 
         val request = HttpRequest.newBuilder()
-            .uri(URI.create("https://api.sendgrid.com/v3/mail/send"))
+            .uri(URI.create(apiUrl))
+            .timeout(Duration.ofSeconds(20))
             .header("Authorization", "Bearer $apiKey")
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
             .build()
 
-        val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+        val response = try {
+            httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+        } catch (ex: IOException) {
+            log.error("Falha ao conectar ao SendGrid", ex)
+            throw emailIndisponivel()
+        }
 
+        // O detalhe da falha fica só no log do servidor
         if (response.statusCode() !in 200..299) {
-            throw IllegalStateException("Falha ao enviar e-mail de verificação via SendGrid (Status ${response.statusCode()}): ${response.body()}")
+            log.error("SendGrid recusou o e-mail de verificação (status {}): {}", response.statusCode(), response.body())
+            throw emailIndisponivel()
         }
     }
+
+    private fun emailIndisponivel() =
+        EmailIndisponivelException("Não foi possível enviar o e-mail de verificação. Tente novamente em alguns minutos.")
 }

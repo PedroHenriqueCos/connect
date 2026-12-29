@@ -14,14 +14,16 @@ class WebConfig(
 ) : WebMvcConfigurer {
 
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
-        val diretorio = Paths.get(uploadDir).toAbsolutePath().normalize()
+        val diretorio = Paths.get(uploadDir, "perfis").toAbsolutePath().normalize()
         Files.createDirectories(diretorio)
 
         val locationUri = diretorio.toUri().toString().let {
             if (it.endsWith("/")) it else "$it/"
         }
 
-        registry.addResourceHandler("/uploads/**")
+        // Só as imagens de perfil são públicas; os materiais são baixados pela API, com login
+        registry.addResourceHandler("/uploads/perfis/**")
             .addResourceLocations(locationUri)
+            .setCachePeriod(3600)
     }
 }

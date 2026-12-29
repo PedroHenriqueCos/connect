@@ -1,15 +1,11 @@
 package br.uerj.connect.dto
 
 import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.NotNull
 import java.time.LocalDateTime
 
 data class CriarComentarioRequest(
     @field:NotBlank(message = "O conteúdo do comentário não pode ser vazio")
-    val conteudo: String,
-
-    @field:NotNull(message = "O ID do autor é obrigatório")
-    val usuarioId: Long
+    val conteudo: String
 )
 
 data class ComentarioResponse(

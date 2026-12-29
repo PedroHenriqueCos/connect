@@ -1,5 +1,6 @@
 package br.uerj.connect.controller
 
+import br.uerj.connect.config.UsuarioLogado
 import br.uerj.connect.dto.AtualizarRefeicaoRequest
 import br.uerj.connect.dto.CardapioRuResponse
 import br.uerj.connect.service.CardapioRuService
@@ -12,7 +13,6 @@ import org.springframework.web.bind.annotation.*
 @Tag(name = "Restaurante Universitário (RU)", description = "Endpoints para consulta e moderação do cardápio")
 @RestController
 @RequestMapping("/api/ru")
-@CrossOrigin(origins = ["*"])
 class CardapioRuController(
     private val service: CardapioRuService
 ) {
@@ -33,9 +33,9 @@ class CardapioRuController(
     @PutMapping("/{id}/refeicao")
     fun atualizarRefeicao(
         @PathVariable id: Long,
-        @RequestParam solicitanteId: Long,
+        @UsuarioLogado usuarioId: Long,
         @Valid @RequestBody request: AtualizarRefeicaoRequest
     ): ResponseEntity<CardapioRuResponse> {
-        return ResponseEntity.ok(service.atualizarRefeicao(id, solicitanteId, request))
+        return ResponseEntity.ok(service.atualizarRefeicao(id, usuarioId, request))
     }
 }

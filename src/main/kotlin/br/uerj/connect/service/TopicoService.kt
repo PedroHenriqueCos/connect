@@ -4,6 +4,7 @@ import br.uerj.connect.dto.AtualizarTopicoRequest
 import br.uerj.connect.dto.CriarTopicoRequest
 import br.uerj.connect.dto.TopicoResponse
 import br.uerj.connect.exception.AcessoNegadoException
+import br.uerj.connect.exception.NaoEncontradoException
 import br.uerj.connect.model.Categoria
 import br.uerj.connect.model.Topico
 import br.uerj.connect.model.TopicoCurtida
@@ -13,14 +14,13 @@ import br.uerj.connect.repository.ComentarioRepository
 import br.uerj.connect.repository.TopicoCurtidaRepository
 import br.uerj.connect.repository.TopicoRepository
 import br.uerj.connect.repository.TopicoSalvoRepository
-import br.uerj.connect.repository.UsuarioRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class TopicoService(
     private val topicoRepository: TopicoRepository,
-    private val usuarioRepository: UsuarioRepository,
+    private val permissaoService: PermissaoService,
     private val categoriaRepository: CategoriaRepository,
     private val comentarioRepository: ComentarioRepository,
     private val curtidaRepository: TopicoCurtidaRepository,
@@ -28,9 +28,9 @@ class TopicoService(
 ) {
 
     @Transactional(readOnly = true)
-    fun listarTodos(usuarioId: Long? = null): List<TopicoResponse> {
-        val curtidos = usuarioId?.let { curtidaRepository.buscarIdsDosTopicos(it) } ?: emptySet()
-        val salvos = usuarioId?.let { salvoRepository.buscarIdsDosTopicos(it) } ?: emptySet()
+    fun listarTodos(usuarioId: Long): List<TopicoResponse> {
+        val curtidos = curtidaRepository.buscarIdsDosTopicos(usuarioId)
+        val salvos = salvoRepository.buscarIdsDosTopicos(usuarioId)
         val comentarios = contarComentarios()
 
         return topicoRepository.findAllByOrderByDataCriacaoDesc().map {
@@ -59,10 +59,8 @@ class TopicoService(
         }
     }
 
-    fun criar(request: CriarTopicoRequest): TopicoResponse {
-        val autor = usuarioRepository.findById(request.usuarioId)
-            .orElseThrow { IllegalArgumentException("Usuário não encontrado.") }
-
+    fun criar(autorId: Long, request: CriarTopicoRequest): TopicoResponse {
+        val autor = permissaoService.buscarUsuario(autorId)
         val categoria = buscarCategoria(request.categoriaId)
 
         val novoTopico = Topico(
@@ -99,7 +97,7 @@ class TopicoService(
     @Transactional
     fun alternarCurtida(id: Long, usuarioId: Long): TopicoResponse {
         val topico = buscarTopicoComBloqueio(id)
-        val usuario = buscarUsuario(usuarioId)
+        val usuario = permissaoService.buscarUsuario(usuarioId)
 
         val existente = curtidaRepository.findByUsuarioIdAndTopicoId(usuarioId, id)
         if (existente != null) {
@@ -119,7 +117,7 @@ class TopicoService(
     @Transactional
     fun alternarSalvamento(id: Long, usuarioId: Long): TopicoResponse {
         val topico = buscarTopicoComBloqueio(id)
-        val usuario = buscarUsuario(usuarioId)
+        val usuario = permissaoService.buscarUsuario(usuarioId)
 
         val existente = salvoRepository.findByUsuarioIdAndTopicoId(usuarioId, id)
         if (existente != null) {
@@ -132,10 +130,7 @@ class TopicoService(
     }
 
     private fun buscarTopicoComBloqueio(id: Long): Topico =
-        topicoRepository.buscarPorIdComBloqueio(id) ?: throw IllegalArgumentException("Tópico não encontrado.")
-
-    private fun buscarUsuario(id: Long) =
-        usuarioRepository.findById(id).orElseThrow { IllegalArgumentException("Usuário não encontrado.") }
+        topicoRepository.buscarPorIdComBloqueio(id) ?: throw NaoEncontradoException("Tópico não encontrado.")
 
     private fun buscarCategoria(id: Long) =
         categoriaRepository.findById(id).orElseThrow { IllegalArgumentException("Categoria não encontrada.") }
@@ -143,32 +138,20 @@ class TopicoService(
     private fun contarComentarios(): Map<Long, Long> =
         comentarioRepository.contarPorTopico().associate { it.topicoId to it.total }
 
-    // Link em branco equivale a "sem link"; outros protocolos (como javascript:) são recusados
+    // Link em branco equivale a "sem link"
     private fun normalizarLink(link: String?): String? {
-        val limpo = link?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-
-        if (!LINK_VALIDO.matches(limpo)) {
-            throw IllegalArgumentException("Informe um link válido, começando com http:// ou https://.")
-        }
-
-        return limpo
+        return link?.takeIf { it.isNotBlank() }?.let { ValidadorDeLink.validar(it) }
     }
 
     @Transactional
     fun deletarTopico(id: Long, solicitanteId: Long) {
         val topico = buscarTopicoComBloqueio(id)
 
-        val solicitante = usuarioRepository.findById(solicitanteId).orElseThrow {
-            IllegalArgumentException("Usuário solicitante não encontrado com ID: $solicitanteId")
-        }
-
-        // Verifica se o solicitante é o autor do post OU se é Moderador/Admin
-        val isAutor = topico.autor.id == solicitante.id
-        val isModerador = solicitante.role == "MODERADOR" || solicitante.role == "ADMIN"
-
-        if (!isAutor && !isModerador) {
-            throw IllegalStateException("Apenas o autor da postagem ou um moderador podem excluir este tópico.")
-        }
+        permissaoService.exigirAutorOuModerador(
+            solicitanteId,
+            topico.autor.id,
+            "Apenas o autor da postagem ou um moderador podem excluir este tópico."
+        )
 
         // Remove primeiro os comentários, as curtidas e os salvamentos vinculados ao tópico para evitar violação de chave estrangeira
         comentarioRepository.deleteAllByTopicoId(id)
@@ -208,8 +191,4 @@ class TopicoService(
         curtido = curtido,
         salvo = salvo
     )
-
-    private companion object {
-        val LINK_VALIDO = Regex("^https?://[^\\s/?#]+\\S*$", RegexOption.IGNORE_CASE)
-    }
 }

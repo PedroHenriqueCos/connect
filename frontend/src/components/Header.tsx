@@ -1,8 +1,6 @@
-import { useState } from 'react';
-import { Search, Bell, Plus, User, LogIn, LogOut, X } from 'lucide-react';
+import { Search, Bell, Plus, User, LogOut, X } from 'lucide-react';
 import logoImg from '../assets/logo.png';
 import { useAuth } from '../context/AuthContext';
-import { AuthModal } from './AuthModal';
 import { ThemeToggle } from './ThemeToggle';
 
 interface HeaderProps {
@@ -21,15 +19,6 @@ export function Header({
   onSearchChange,
 }: HeaderProps) {
   const { usuario, estaAutenticado, logout } = useAuth();
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-
-  const handleNovoTopico = () => {
-    if (!estaAutenticado) {
-      setIsAuthModalOpen(true);
-      return;
-    }
-    onOpenNewTopic();
-  };
 
   const handleInputBusca = (valor: string) => {
     onSearchChange(valor);
@@ -88,7 +77,7 @@ export function Header({
 
             {/* Botão Novo Tópico */}
             <button 
-              onClick={handleNovoTopico}
+              onClick={onOpenNewTopic}
               className="flex items-center gap-2 bg-uerj-yellow hover:bg-amber-400 text-uerj-blue-dark px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-colors whitespace-nowrap cursor-pointer"
             >
               <Plus className="h-4 w-4 stroke-[3]" />
@@ -104,7 +93,7 @@ export function Header({
             )}
 
             {/* Área de Autenticação / Perfil */}
-            {estaAutenticado ? (
+            {estaAutenticado && (
               <div className="flex items-center gap-2">
                 <button 
                   onClick={onOpenProfile}
@@ -125,26 +114,12 @@ export function Header({
                   <LogOut className="h-5 w-5" />
                 </button>
               </div>
-            ) : (
-              <button
-                onClick={() => setIsAuthModalOpen(true)}
-                className="flex items-center gap-2 bg-white/10 hover:bg-white/20 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-white px-4 py-2 rounded-xl text-xs font-semibold border border-white/20 dark:border-zinc-700 transition-colors cursor-pointer"
-              >
-                <LogIn className="h-4 w-4" />
-                <span>Entrar / Cadastrar</span>
-              </button>
             )}
 
           </div>
 
         </div>
       </header>
-
-      {/* Modal de Login / Cadastro */}
-      <AuthModal 
-        isOpen={isAuthModalOpen} 
-        onClose={() => setIsAuthModalOpen(false)} 
-      />
     </>
   );
 }

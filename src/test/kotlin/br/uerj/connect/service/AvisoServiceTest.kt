@@ -1,9 +1,10 @@
 package br.uerj.connect.service
 
+import br.uerj.connect.comoUsuario
 import br.uerj.connect.controller.AvisoController
+import br.uerj.connect.criarMvc
 import br.uerj.connect.dto.AvisoRequest
 import br.uerj.connect.exception.AcessoNegadoException
-import br.uerj.connect.exception.GlobalExceptionHandler
 import br.uerj.connect.model.Aviso
 import br.uerj.connect.model.Usuario
 import br.uerj.connect.repository.AvisoRepository
@@ -19,7 +20,6 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
-import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
         "spring.jpa.hibernate.ddl-auto=create-drop"
     ]
 )
-@Import(AvisoService::class)
+@Import(AvisoService::class, PermissaoService::class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class AvisoServiceTest @Autowired constructor(
     private val avisoService: AvisoService,
@@ -122,11 +122,9 @@ class AvisoServiceTest @Autowired constructor(
 
     @Test
     fun `rota de criacao aceita destaque opcional e responde 403 ao aluno`() {
-        val mvc = MockMvcBuilders.standaloneSetup(AvisoController(avisoService))
-            .setControllerAdvice(GlobalExceptionHandler())
-            .build()
+        val mvc = criarMvc(AvisoController(avisoService))
         fun criar(usuario: Usuario, corpo: String) = mvc.perform(
-            post("/api/avisos").param("solicitanteId", usuario.id.toString())
+            post("/api/avisos").with(comoUsuario(usuario.id))
                 .contentType(MediaType.APPLICATION_JSON).content(corpo)
         )
 

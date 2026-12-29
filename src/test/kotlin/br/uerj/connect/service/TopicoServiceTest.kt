@@ -1,10 +1,12 @@
 package br.uerj.connect.service
 
+import br.uerj.connect.comoUsuario
 import br.uerj.connect.controller.TopicoController
+import br.uerj.connect.criarMvc
 import br.uerj.connect.dto.AtualizarTopicoRequest
 import br.uerj.connect.dto.CriarTopicoRequest
 import br.uerj.connect.exception.AcessoNegadoException
-import br.uerj.connect.exception.GlobalExceptionHandler
+import br.uerj.connect.exception.NaoEncontradoException
 import br.uerj.connect.model.Categoria
 import br.uerj.connect.model.Comentario
 import br.uerj.connect.model.Topico
@@ -28,13 +30,11 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
 import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
-import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.util.concurrent.Callable
@@ -55,7 +55,7 @@ import kotlin.test.assertTrue
         "spring.jpa.properties.hibernate.generate_statistics=true"
     ]
 )
-@Import(TopicoService::class)
+@Import(TopicoService::class, PermissaoService::class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class TopicoServiceTest @Autowired constructor(
     private val topicoService: TopicoService,
@@ -194,33 +194,33 @@ class TopicoServiceTest @Autowired constructor(
 
     @Test
     fun `topico ou usuario inexistente gera mensagem clara`() {
-        val semTopico = assertThrows<IllegalArgumentException> { topicoService.alternarCurtida(-1, ana.id) }
+        val semTopico = assertThrows<NaoEncontradoException> { topicoService.alternarCurtida(-1, ana.id) }
         assertEquals("Tópico não encontrado.", semTopico.message)
 
-        val semUsuario = assertThrows<IllegalArgumentException> { topicoService.alternarSalvamento(topico.id, -1) }
+        val semUsuario = assertThrows<NaoEncontradoException> { topicoService.alternarSalvamento(topico.id, -1) }
         assertEquals("Usuário não encontrado.", semUsuario.message)
     }
 
     @Test
     fun `rotas de curtir salvar e listar salvos respondem`() {
-        val mvc = criarMvc()
-        val usuarioId = ana.id.toString()
+        val mvc = criarMvc(TopicoController(topicoService))
+        val usuarioId = ana.id
 
-        mvc.perform(post("/api/topicos/${topico.id}/curtir").param("usuarioId", usuarioId))
+        mvc.perform(post("/api/topicos/${topico.id}/curtir").with(comoUsuario(usuarioId)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.curtido").value(true))
             .andExpect(jsonPath("$.votos").value(1))
 
-        mvc.perform(post("/api/topicos/${topico.id}/salvar").param("usuarioId", usuarioId))
+        mvc.perform(post("/api/topicos/${topico.id}/salvar").with(comoUsuario(usuarioId)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.salvo").value(true))
 
-        mvc.perform(get("/api/topicos/salvos").param("usuarioId", usuarioId))
+        mvc.perform(get("/api/topicos/salvos").with(comoUsuario(usuarioId)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[0].id").value(topico.id))
 
-        mvc.perform(post("/api/topicos/999999/curtir").param("usuarioId", usuarioId))
-            .andExpect(status().isBadRequest)
+        mvc.perform(post("/api/topicos/999999/curtir").with(comoUsuario(usuarioId)))
+            .andExpect(status().isNotFound)
     }
 
     @Test
@@ -271,22 +271,23 @@ class TopicoServiceTest @Autowired constructor(
         for (link in invalidos) {
             assertThrows<IllegalArgumentException>(link) { topicoService.atualizar(topico.id, ana.id, edicao(link = link)) }
             assertThrows<IllegalArgumentException>(link) {
-                topicoService.criar(CriarTopicoRequest("Tópico com link", "Conteúdo", ana.id, categoria.id, link))
+                topicoService.criar(ana.id, CriarTopicoRequest("Tópico com link", "Conteúdo", categoria.id, link))
             }
         }
 
         val criado = topicoService.criar(
-            CriarTopicoRequest("Tópico com link", "Conteúdo", ana.id, categoria.id, "HTTP://uerj.br")
+            ana.id,
+            CriarTopicoRequest("Tópico com link", "Conteúdo", categoria.id, "HTTP://uerj.br")
         )
         assertEquals("HTTP://uerj.br", criado.link)
     }
 
     @Test
     fun `rota de edicao responde 200 403 e 400`() {
-        val mvc = criarMvc()
+        val mvc = criarMvc(TopicoController(topicoService))
         fun editar(usuarioId: Long, corpo: String) = mvc.perform(
             put("/api/topicos/${topico.id}")
-                .param("solicitanteId", usuarioId.toString())
+                .with(comoUsuario(usuarioId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(corpo)
         )
@@ -346,10 +347,6 @@ class TopicoServiceTest @Autowired constructor(
         acao()
         return estatisticas.prepareStatementCount.also { assertTrue(it > 0) }
     }
-
-    private fun criarMvc(): MockMvc = MockMvcBuilders.standaloneSetup(TopicoController(topicoService))
-        .setControllerAdvice(GlobalExceptionHandler())
-        .build()
 
     private fun edicao(link: String? = null) =
         AtualizarTopicoRequest("Título editado", "Conteúdo editado", categoria.id, link)

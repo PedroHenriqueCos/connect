@@ -36,7 +36,7 @@ export function App() {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.getTopicos(usuario.id);
+      const data = await api.getTopicos();
       setTopics(data.map(mapResponseToTopicProps));
     } catch (err) {
       console.error(err);
@@ -112,9 +112,7 @@ export function App() {
   // Envia novo tópico para o Spring Boot utilizando o usuário autenticado.
   // Em caso de erro, o formulário continua aberto e mostra a mensagem.
   const handleCreateTopic = async (dados: TopicFormData) => {
-    if (!usuario) return;
-
-    const topicoCriado = await api.criarTopico({ ...mapFormToPayload(dados), usuarioId: usuario.id });
+    const topicoCriado = await api.criarTopico(mapFormToPayload(dados));
     setTopics(prev => [mapResponseToTopicProps(topicoCriado), ...prev]);
     setCurrentView('feed');
   };

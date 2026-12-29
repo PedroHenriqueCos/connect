@@ -1,9 +1,10 @@
 package br.uerj.connect.service
 
+import br.uerj.connect.comoUsuario
 import br.uerj.connect.controller.CardapioRuController
+import br.uerj.connect.criarMvc
 import br.uerj.connect.dto.AtualizarRefeicaoRequest
 import br.uerj.connect.exception.AcessoNegadoException
-import br.uerj.connect.exception.GlobalExceptionHandler
 import br.uerj.connect.model.Usuario
 import br.uerj.connect.repository.CardapioRuRepository
 import br.uerj.connect.repository.UsuarioRepository
@@ -18,7 +19,6 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
-import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
         "spring.jpa.hibernate.ddl-auto=create-drop"
     ]
 )
-@Import(CardapioRuService::class)
+@Import(CardapioRuService::class, PermissaoService::class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class CardapioRuServiceTest @Autowired constructor(
     private val cardapioService: CardapioRuService,
@@ -118,14 +118,12 @@ class CardapioRuServiceTest @Autowired constructor(
 
     @Test
     fun `rota valida os campos e ignora o nome enviado pelo navegador`() {
-        val mvc = MockMvcBuilders.standaloneSetup(CardapioRuController(cardapioService))
-            .setControllerAdvice(GlobalExceptionHandler())
-            .build()
+        val mvc = criarMvc(CardapioRuController(cardapioService))
         val id = cardapioService.listarSemana().first().id
         fun corpo(tipo: String = "lunch", salada: String = "Alface") =
             """{"mealType":"$tipo","mainDish":"P","veganOption":"V","garnish":"G","sideDishes":"A","salad":"$salada","dessert":"S","updatedBy":"Falso"}"""
         fun enviar(usuario: Usuario, conteudo: String) = mvc.perform(
-            put("/api/ru/$id/refeicao").param("solicitanteId", usuario.id.toString())
+            put("/api/ru/$id/refeicao").with(comoUsuario(usuario.id))
                 .contentType(MediaType.APPLICATION_JSON).content(conteudo)
         )
 

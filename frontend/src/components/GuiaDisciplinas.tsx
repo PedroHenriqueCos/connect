@@ -12,14 +12,9 @@ import { DisciplinaDetalhes } from './DisciplinaDetalhes';
 
 interface GuiaDisciplinasProps {
   onBackToFeed: () => void;
-  currentUser?: {
-    id: number;
-    nome: string;
-    role: string;
-  };
 }
 
-export function GuiaDisciplinas({ onBackToFeed, currentUser }: GuiaDisciplinasProps) {
+export function GuiaDisciplinas({ onBackToFeed }: GuiaDisciplinasProps) {
   const [disciplinaSelecionada, setDisciplinaSelecionada] = useState<Disciplina | null>(null);
   const [periodoAtivo, setPeriodoAtivo] = useState<number>(1);
   const [busca, setBusca] = useState('');
@@ -32,7 +27,6 @@ export function GuiaDisciplinas({ onBackToFeed, currentUser }: GuiaDisciplinasPr
       <DisciplinaDetalhes
         disciplina={disciplinaSelecionada}
         onBack={() => setDisciplinaSelecionada(null)}
-        currentUser={currentUser}
       />
     );
   }

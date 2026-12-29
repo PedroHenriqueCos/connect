@@ -21,7 +21,6 @@ import { useAuth } from '../context/AuthContext';
 interface RuMenuModalProps {
   isOpen: boolean;
   onClose: () => void;
-  userRole?: 'student' | 'moderator' | 'admin';
   // Avisa quem abriu a janela sempre que o cardápio é carregado ou alterado
   onMenuChange?: (semana: DayMenuData[]) => void;
 }
@@ -35,7 +34,7 @@ const CAMPOS_REFEICAO: { campo: keyof RefeicaoData; rotulo: string; largo?: bool
   { campo: 'dessert', rotulo: 'Sobremesa:' },
 ];
 
-export function RuMenuModal({ isOpen, onClose, userRole, onMenuChange }: RuMenuModalProps) {
+export function RuMenuModal({ isOpen, onClose, onMenuChange }: RuMenuModalProps) {
   const { usuario } = useAuth();
   const [menuList, setMenuList] = useState<DayMenuData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,8 +92,7 @@ export function RuMenuModal({ isOpen, onClose, userRole, onMenuChange }: RuMenuM
     ? (selectedMealType === 'lunch' ? currentDay.lunch : currentDay.dinner) 
     : null;
 
-  // Moderação concedida se a role do usuário no backend for MODERADOR ou ADMIN, ou passada via prop
-  const isModerator = usuario?.role === 'MODERADOR' || usuario?.role === 'ADMIN' || userRole === 'moderator' || userRole === 'admin';
+  const isModerator = usuario?.role === 'MODERADOR';
   const hasConfirmedCurrentDay = currentDay ? confirmedDays.includes(currentDay.id) : false;
 
   const aplicarAtualizacao = (atualizado: DayMenuData) => {
@@ -129,13 +127,13 @@ export function RuMenuModal({ isOpen, onClose, userRole, onMenuChange }: RuMenuM
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentDay || !editForm || !usuario) return;
+    if (!currentDay || !editForm) return;
 
     try {
       setSavingEdit(true);
       setErro(null);
 
-      const atualizado = await api.atualizarRefeicao(currentDay.id, usuario.id, {
+      const atualizado = await api.atualizarRefeicao(currentDay.id, {
         ...editForm,
         mealType: selectedMealType
       });

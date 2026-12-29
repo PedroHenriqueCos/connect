@@ -1,5 +1,6 @@
 package br.uerj.connect.controller
 
+import br.uerj.connect.config.UsuarioLogado
 import br.uerj.connect.dto.ComentarioResponse
 import br.uerj.connect.dto.CriarComentarioRequest
 import br.uerj.connect.service.ComentarioService
@@ -10,7 +11,6 @@ import org.springframework.web.bind.annotation.*
 
 @RestController
 @RequestMapping("/api/topicos/{topicoId}/comentarios")
-@CrossOrigin(origins = ["*"])
 class ComentarioController(
     private val comentarioService: ComentarioService
 ) {
@@ -24,18 +24,20 @@ class ComentarioController(
     @PostMapping
     fun criarComentario(
         @PathVariable topicoId: Long,
+        @UsuarioLogado usuarioId: Long,
         @Valid @RequestBody request: CriarComentarioRequest
     ): ResponseEntity<ComentarioResponse> {
-        val novoComentario = comentarioService.criarComentario(topicoId, request)
+        val novoComentario = comentarioService.criarComentario(topicoId, usuarioId, request)
         return ResponseEntity.status(HttpStatus.CREATED).body(novoComentario)
     }
 
     @DeleteMapping("/{comentarioId}")
     fun deletarComentario(
         @PathVariable topicoId: Long,
-        @PathVariable comentarioId: Long
+        @PathVariable comentarioId: Long,
+        @UsuarioLogado usuarioId: Long
     ): ResponseEntity<Void> {
-        comentarioService.deletarComentario(comentarioId)
+        comentarioService.deletarComentario(topicoId, comentarioId, usuarioId)
         return ResponseEntity.noContent().build()
     }
 }

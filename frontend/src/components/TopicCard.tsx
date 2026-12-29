@@ -117,7 +117,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
   // Verificações de permissão
   const isAuthor = Boolean(usuario && usuario.id === authorId);
-  const isModerator = Boolean(usuario && (usuario.role === 'MODERADOR' || usuario.role === 'ADMIN'));
+  const isModerator = usuario?.role === 'MODERADOR';
   const canDeleteTopic = isAuthor || isModerator;
 
   // Salvar / Remover dos salvos
@@ -130,7 +130,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
       setIsSaving(true);
       setIsSaved(!estadoAnterior);
 
-      const atualizado = await api.alternarSalvamento(Number(id), usuario.id);
+      const atualizado = await api.alternarSalvamento(Number(id));
       setIsSaved(atualizado.salvo);
       notificarTopicoAlterado(paraPatch(atualizado));
     } catch (err) {
@@ -153,7 +153,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
       setHasVoted(!curtidoAnterior);
       setLikes(Math.max(0, totalAnterior + (curtidoAnterior ? -1 : 1)));
 
-      const atualizado = await api.alternarCurtida(Number(id), usuario.id);
+      const atualizado = await api.alternarCurtida(Number(id));
       setLikes(atualizado.votos);
       setHasVoted(atualizado.curtido);
       notificarTopicoAlterado(paraPatch(atualizado));
@@ -170,7 +170,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
   const handleEditTopic = async (dados: TopicFormData) => {
     if (!usuario) return;
 
-    const atualizado = await api.atualizarTopico(Number(id), usuario.id, mapFormToPayload(dados));
+    const atualizado = await api.atualizarTopico(Number(id), mapFormToPayload(dados));
     notificarTopicoAlterado(paraPatch(atualizado));
   };
 
@@ -193,7 +193,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
     }
   };
 
-  // Enviar comentário com o id real do usuário autenticado
+  // Enviar comentário; o autor é identificado pelo token
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCommentText.trim() || isSubmittingComment || !usuario) return;
@@ -201,8 +201,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
     try {
       setIsSubmittingComment(true);
       const novo = await api.criarComentario(Number(id), {
-        conteudo: newCommentText.trim(),
-        usuarioId: usuario.id
+        conteudo: newCommentText.trim()
       });
       setComments(prev => [...prev, novo]);
       atualizarTotalComentarios(totalComments + 1);
@@ -220,7 +219,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
     try {
       setIsDeletingTopic(true);
-      await api.deletarTopico(Number(id), usuario.id);
+      await api.deletarTopico(Number(id));
 
       setIsConfirmTopicOpen(false);
 
@@ -401,7 +400,8 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
             ) : (
               <div className="space-y-2.5">
                 {comments.map(c => {
-                  const isCommentAuthor = Boolean(usuario && usuario.id === c.autorId);
+                  const isCommentAuthor = usuario?.id === c.autorId;
+                  const canDeleteComment = isCommentAuthor || isModerator;
 
                   return (
                     <div key={c.id} className="bg-slate-50 dark:bg-[#242424] border border-slate-100 dark:border-zinc-700/60 p-3 rounded-xl space-y-1">
@@ -413,11 +413,11 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
                           <span className="text-slate-400 dark:text-zinc-500">
                             {new Date(c.dataCriacao).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                           </span>
-                          {isCommentAuthor && (
+                          {canDeleteComment && (
                             <button
                               onClick={() => setCommentIdToDelete(c.id)}
                               className="text-slate-400 dark:text-zinc-500 hover:text-red-500 dark:hover:text-red-400 p-1 rounded transition-colors cursor-pointer"
-                              title="Excluir resposta"
+                              title={isCommentAuthor ? 'Excluir sua resposta' : 'Moderação: Excluir resposta'}
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>

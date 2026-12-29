@@ -1,10 +1,11 @@
 package br.uerj.connect.service
 
+import br.uerj.connect.comoUsuario
 import br.uerj.connect.controller.CategoriaController
+import br.uerj.connect.criarMvc
 import br.uerj.connect.dto.CategoriaRequest
 import br.uerj.connect.exception.AcessoNegadoException
 import br.uerj.connect.exception.ConflitoException
-import br.uerj.connect.exception.GlobalExceptionHandler
 import br.uerj.connect.model.Categoria
 import br.uerj.connect.model.Topico
 import br.uerj.connect.model.Usuario
@@ -25,7 +26,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
-import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import kotlin.test.assertEquals
@@ -37,7 +37,7 @@ import kotlin.test.assertEquals
         "spring.jpa.hibernate.ddl-auto=create-drop"
     ]
 )
-@Import(CategoriaService::class)
+@Import(CategoriaService::class, PermissaoService::class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class CategoriaServiceTest @Autowired constructor(
     private val categoriaService: CategoriaService,
@@ -113,12 +113,10 @@ class CategoriaServiceTest @Autowired constructor(
 
     @Test
     fun `rotas respondem com os codigos corretos`() {
-        val mvc = MockMvcBuilders.standaloneSetup(CategoriaController(categoriaService))
-            .setControllerAdvice(GlobalExceptionHandler())
-            .build()
+        val mvc = criarMvc(CategoriaController(categoriaService))
         val valido = """{"nome":"Eventos","descricao":"Palestras","cor":"#112233"}"""
         fun criar(usuario: Usuario, corpo: String) = mvc.perform(
-            post("/api/categorias").param("solicitanteId", usuario.id.toString())
+            post("/api/categorias").with(comoUsuario(usuario.id))
                 .contentType(MediaType.APPLICATION_JSON).content(corpo)
         )
 
@@ -140,10 +138,10 @@ class CategoriaServiceTest @Autowired constructor(
         invalidos.forEach { criar(moderador, it).andExpect(status().isBadRequest) }
 
         mvc.perform(
-            put("/api/categorias/${geral.id}").param("solicitanteId", moderador.id.toString())
+            put("/api/categorias/${geral.id}").with(comoUsuario(moderador.id))
                 .contentType(MediaType.APPLICATION_JSON).content("""{"nome":"Geral 2","descricao":"x","cor":"#112233"}""")
         ).andExpect(status().isOk).andExpect(jsonPath("$.nome").value("Geral 2"))
-        mvc.perform(delete("/api/categorias/${geral.id}").param("solicitanteId", moderador.id.toString()))
+        mvc.perform(delete("/api/categorias/${geral.id}").with(comoUsuario(moderador.id)))
             .andExpect(status().isNoContent)
     }
 

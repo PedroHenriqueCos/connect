@@ -2,15 +2,26 @@ package br.uerj.connect.dto
 
 import br.uerj.connect.model.MaterialDisciplina
 import br.uerj.connect.model.TipoMaterial
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
 data class CriarMaterialRequest(
+    @field:NotBlank(message = "Informe o título do material.")
+    @field:Size(max = 255, message = "O título deve ter no máximo 255 caracteres.")
     val titulo: String,
+
+    @field:NotBlank(message = "Informe o link ou envie o arquivo do material.")
+    @field:Size(max = 1000, message = "O link deve ter no máximo 1000 caracteres.")
     val url: String,
-    val descricao: String?,
+
+    val descricao: String? = null,
+
+    @field:NotBlank(message = "Informe a disciplina do material.")
+    @field:Size(max = 255, message = "O código da disciplina deve ter no máximo 255 caracteres.")
     val codigoDisciplina: String,
-    val tipo: TipoMaterial = TipoMaterial.LINK,
-    val usuarioId: Long
+
+    val tipo: TipoMaterial = TipoMaterial.LINK
 )
 
 data class MaterialResponse(

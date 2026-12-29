@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Loader2, Pencil, Plus, Save, Tags, Trash2 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
 import { useCategorias } from '../context/CategoriasContext';
 import { api, mensagemDeErro, type Categoria } from '../services/api';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
@@ -13,7 +12,6 @@ const ROTULO = 'block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1.5
 
 // Seção do painel do moderador para cadastrar, editar e excluir categorias
 export function CategoriasAdmin() {
-  const { usuario } = useAuth();
   const { categorias, erroCategorias, recarregarCategorias } = useCategorias();
 
   const [editandoId, setEditandoId] = useState<number | null>(null);
@@ -42,7 +40,7 @@ export function CategoriasAdmin() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!usuario || salvando) return;
+    if (salvando) return;
 
     if (!nome.trim() || !descricao.trim()) {
       setFeedback({ tipo: 'erro', texto: 'Preencha o nome e a descrição da categoria.' });
@@ -52,7 +50,7 @@ export function CategoriasAdmin() {
     try {
       setSalvando(true);
       setFeedback(null);
-      const salva = await api.salvarCategoria(editandoId, usuario.id, {
+      const salva = await api.salvarCategoria(editandoId, {
         nome: nome.trim(),
         descricao: descricao.trim(),
         cor,
@@ -71,12 +69,12 @@ export function CategoriasAdmin() {
   };
 
   const confirmarExclusao = async () => {
-    if (!usuario || !aExcluir) return;
+    if (!aExcluir) return;
 
     try {
       setExcluindo(true);
       setFeedback(null);
-      await api.excluirCategoria(aExcluir.id, usuario.id);
+      await api.excluirCategoria(aExcluir.id);
       if (editandoId === aExcluir.id) limparFormulario();
       await recarregarCategorias();
       setFeedback({ tipo: 'sucesso', texto: `Categoria "${aExcluir.nome}" excluída com sucesso.` });

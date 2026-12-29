@@ -1,5 +1,6 @@
 package br.uerj.connect.controller
 
+import br.uerj.connect.config.UsuarioLogado
 import br.uerj.connect.dto.AvisoRequest
 import br.uerj.connect.dto.AvisoResponse
 import br.uerj.connect.service.AvisoService
@@ -12,7 +13,6 @@ import org.springframework.web.bind.annotation.*
 @Tag(name = "Avisos", description = "Endpoints para consulta e gestão de avisos acadêmicos")
 @RestController
 @RequestMapping("/api/avisos")
-@CrossOrigin(origins = ["*"])
 class AvisoController(
     private val avisoService: AvisoService
 ) {
@@ -26,10 +26,10 @@ class AvisoController(
     @Operation(summary = "Criar um novo aviso (Apenas Moderadores)")
     @PostMapping
     fun criar(
-        @RequestParam solicitanteId: Long,
+        @UsuarioLogado usuarioId: Long,
         @Valid @RequestBody request: AvisoRequest
     ): ResponseEntity<AvisoResponse> {
-        val criado = avisoService.criar(solicitanteId, request)
+        val criado = avisoService.criar(usuarioId, request)
         return ResponseEntity.ok(criado)
     }
 
@@ -37,10 +37,10 @@ class AvisoController(
     @PutMapping("/{id}")
     fun atualizar(
         @PathVariable id: Long,
-        @RequestParam solicitanteId: Long,
+        @UsuarioLogado usuarioId: Long,
         @Valid @RequestBody request: AvisoRequest
     ): ResponseEntity<AvisoResponse> {
-        val atualizado = avisoService.atualizar(id, solicitanteId, request)
+        val atualizado = avisoService.atualizar(id, usuarioId, request)
         return ResponseEntity.ok(atualizado)
     }
 
@@ -48,9 +48,9 @@ class AvisoController(
     @DeleteMapping("/{id}")
     fun deletar(
         @PathVariable id: Long,
-        @RequestParam solicitanteId: Long
+        @UsuarioLogado usuarioId: Long
     ): ResponseEntity<Void> {
-        avisoService.deletar(id, solicitanteId)
+        avisoService.deletar(id, usuarioId)
         return ResponseEntity.noContent().build()
     }
 }

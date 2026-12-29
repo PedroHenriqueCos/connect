@@ -2,12 +2,11 @@ package br.uerj.connect.service
 
 import br.uerj.connect.dto.CategoriaRequest
 import br.uerj.connect.dto.CategoriaResponse
-import br.uerj.connect.exception.AcessoNegadoException
 import br.uerj.connect.exception.ConflitoException
+import br.uerj.connect.exception.NaoEncontradoException
 import br.uerj.connect.model.Categoria
 import br.uerj.connect.repository.CategoriaRepository
 import br.uerj.connect.repository.TopicoRepository
-import br.uerj.connect.repository.UsuarioRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional
 class CategoriaService(
     private val categoriaRepository: CategoriaRepository,
     private val topicoRepository: TopicoRepository,
-    private val usuarioRepository: UsuarioRepository
+    private val permissaoService: PermissaoService
 ) {
 
     fun listarTodas(): List<CategoriaResponse> {
@@ -83,16 +82,10 @@ class CategoriaService(
         ConflitoException("A categoria \"${categoria.nome}\" tem tópicos publicados e não pode ser excluída.")
 
     private fun buscarCategoria(id: Long): Categoria =
-        categoriaRepository.findById(id).orElseThrow { IllegalArgumentException("Categoria não encontrada.") }
+        categoriaRepository.findById(id).orElseThrow { NaoEncontradoException("Categoria não encontrada.") }
 
     private fun validarModerador(solicitanteId: Long) {
-        val solicitante = usuarioRepository.findById(solicitanteId).orElseThrow {
-            IllegalArgumentException("Usuário solicitante não encontrado.")
-        }
-
-        if (solicitante.role != "MODERADOR" && solicitante.role != "ADMIN") {
-            throw AcessoNegadoException("Apenas moderadores podem gerenciar categorias.")
-        }
+        permissaoService.exigirModerador(solicitanteId, "Apenas moderadores podem gerenciar categorias.")
     }
 
     private fun toResponse(categoria: Categoria) = CategoriaResponse(

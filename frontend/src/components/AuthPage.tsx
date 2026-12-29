@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { mensagemDeErro } from '../services/api';
 import { ThemeToggle } from './ThemeToggle';
 import logoImg from '../assets/logo.png';
 import { Loader2, LogIn, UserPlus, GraduationCap, MailCheck, ArrowLeft, RefreshCw } from 'lucide-react';
 
 export const AuthPage: React.FC = () => {
-  const { login, solicitarCodigoCadastro, confirmarCadastro } = useAuth();
+  const { login, sessaoExpirada, solicitarCodigoCadastro, confirmarCadastro } = useAuth();
   const [modo, setModo] = useState<'login' | 'cadastro'>('login');
   const [etapaVerificacao, setEtapaVerificacao] = useState(false);
 
@@ -56,11 +57,7 @@ export const AuthPage: React.FC = () => {
         });
       }
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setErro(err.message);
-      } else {
-        setErro('Ocorreu um erro inesperado.');
-      }
+      setErro(mensagemDeErro(err));
     } finally {
       setCarregando(false);
     }
@@ -82,7 +79,7 @@ export const AuthPage: React.FC = () => {
       });
       setInfoSucesso(mensagem);
     } catch (err: unknown) {
-      setErro(err instanceof Error ? err.message : 'Erro ao reenviar o código.');
+      setErro(mensagemDeErro(err));
     } finally {
       setReenviando(false);
     }
@@ -148,6 +145,16 @@ export const AuthPage: React.FC = () => {
                 <span>Cadastrar</span>
               </button>
             </div>
+
+            {/* Aviso de sessão encerrada */}
+            {sessaoExpirada && !erro && !infoSucesso && (
+              <div
+                role="status"
+                className="mb-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 p-3 text-xs text-amber-800 dark:text-amber-300"
+              >
+                Sua sessão expirou. Entre novamente para continuar.
+              </div>
+            )}
 
             {/* Mensagem de Erro */}
             {erro && (

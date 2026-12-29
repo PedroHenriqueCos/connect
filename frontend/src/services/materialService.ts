@@ -1,3 +1,6 @@
+import { extrairMensagemErro } from './api';
+import { API_BASE_URL, apiFetch } from './http';
+
 export interface MaterialDisciplina {
   id: number;
   titulo: string;
@@ -16,15 +19,14 @@ export interface CriarMaterialPayload {
   descricao?: string;
   codigoDisciplina: string;
   tipo: 'LINK' | 'IMAGEM' | 'DOCUMENTO';
-  usuarioId: number;
 }
 
-const API_MATERIAIS_URL = 'http://localhost:8080/api/materiais';
-const API_UPLOADS_URL = 'http://localhost:8080/api/uploads';
+const PREFIXO_ARQUIVOS = `${API_BASE_URL}/uploads/files/`;
+const EXTENSOES_VISUALIZADAS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf'];
 
 export const materialService = {
   async listarPorDisciplina(codigoDisciplina: string): Promise<MaterialDisciplina[]> {
-    const response = await fetch(`${API_MATERIAIS_URL}?disciplina=${encodeURIComponent(codigoDisciplina)}`);
+    const response = await apiFetch(`/materiais?disciplina=${encodeURIComponent(codigoDisciplina)}`);
     if (!response.ok) {
       throw new Error('Falha ao carregar materiais da disciplina.');
     }
@@ -32,7 +34,7 @@ export const materialService = {
   },
 
   async criarMaterial(payload: CriarMaterialPayload): Promise<MaterialDisciplina> {
-    const response = await fetch(API_MATERIAIS_URL, {
+    const response = await apiFetch('/materiais', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -41,18 +43,18 @@ export const materialService = {
     });
 
     if (!response.ok) {
-      throw new Error('Falha ao publicar material.');
+      throw new Error(await extrairMensagemErro(response, 'Falha ao publicar material.'));
     }
     return response.json();
   },
 
-  async excluirMaterial(materialId: number, usuarioId: number): Promise<void> {
-    const response = await fetch(`${API_MATERIAIS_URL}/${materialId}?usuarioId=${usuarioId}`, {
+  async excluirMaterial(materialId: number): Promise<void> {
+    const response = await apiFetch(`/materiais/${materialId}`, {
       method: 'DELETE',
     });
 
     if (!response.ok) {
-      throw new Error('Falha ao eliminar material ou sem permissão.');
+      throw new Error(await extrairMensagemErro(response, 'Falha ao excluir o material.'));
     }
   },
 
@@ -60,16 +62,51 @@ export const materialService = {
     const formData = new FormData();
     formData.append('file', arquivo);
 
-    const response = await fetch(API_UPLOADS_URL, {
+    const response = await apiFetch('/uploads', {
       method: 'POST',
       body: formData,
     });
 
     if (!response.ok) {
-      throw new Error('Falha ao enviar ficheiro para o servidor.');
+      throw new Error(await extrairMensagemErro(response, 'Falha ao enviar o arquivo para o servidor.'));
     }
 
     const data = await response.json();
     return data.url;
+  },
+
+  // Indica se o material é um arquivo guardado no nosso servidor, e não um link externo
+  ehArquivoEnviado(material: MaterialDisciplina): boolean {
+    return material.url.startsWith(PREFIXO_ARQUIVOS);
+  },
+
+  // Mostra imagens e PDF em outra aba e baixa os demais formatos
+  async abrirArquivo(material: MaterialDisciplina): Promise<void> {
+    const nome = material.url.slice(PREFIXO_ARQUIVOS.length);
+    const extensao = nome.split('.').pop()?.toLowerCase() ?? '';
+
+    // A aba é aberta antes do download; depois dele, o navegador a bloquearia
+    const aba = EXTENSOES_VISUALIZADAS.includes(extensao) ? window.open('', '_blank') : null;
+
+    try {
+      const response = await apiFetch(`/uploads/files/${encodeURIComponent(nome)}`);
+      if (!response.ok) {
+        throw new Error(await extrairMensagemErro(response, 'Falha ao abrir o arquivo.'));
+      }
+
+      const endereco = URL.createObjectURL(await response.blob());
+      if (aba) {
+        aba.location.href = endereco;
+      } else {
+        const link = document.createElement('a');
+        link.href = endereco;
+        link.download = `${material.titulo}.${extensao}`;
+        link.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(endereco), 60_000);
+    } catch (err) {
+      aba?.close();
+      throw err;
+    }
   },
 };

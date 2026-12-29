@@ -41,7 +41,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
   const [processandoUsuarioId, setProcessandoUsuarioId] = useState<number | null>(null);
   const [feedbackCargo, setFeedbackCargo] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null);
 
-  const isModerador = Boolean(usuario && (usuario.role === 'MODERADOR' || usuario.role === 'ADMIN'));
+  const isModerador = usuario?.role === 'MODERADOR';
 
   const nomeExibicao = usuario?.nome || 'Aluno Convidado';
   const cursoExibicao = usuario?.curso || 'Graduação UERJ';
@@ -64,8 +64,8 @@ export function Profile({ onBackToFeed }: ProfileProps) {
       try {
         setCarregandoTopicos(true);
         const [todosTopicos, salvos] = await Promise.all([
-          api.getTopicos(usuario.id),
-          api.getTopicosSalvos(usuario.id)
+          api.getTopicos(),
+          api.getTopicosSalvos()
         ]);
 
         const adaptar = (t: TopicoResponse): TopicProps => ({
@@ -95,7 +95,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
       try {
         setCarregandoUsuarios(true);
         setFeedbackCargo(null);
-        const lista = await api.getUsuarios(usuario.id);
+        const lista = await api.getUsuarios();
         setUsuariosLista(lista);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Erro ao carregar usuários.';
@@ -142,8 +142,8 @@ export function Profile({ onBackToFeed }: ProfileProps) {
       setFeedbackCargo(null);
 
       const atualizado = promover
-        ? await api.promoverParaModerador(alvo.id, usuario.id)
-        : await api.revogarModerador(alvo.id, usuario.id);
+        ? await api.promoverParaModerador(alvo.id)
+        : await api.revogarModerador(alvo.id);
 
       setUsuariosLista((prev) =>
         prev.map((u) => (u.id === atualizado.id ? atualizado : u))
@@ -175,7 +175,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
   });
 
   const totalModeradores = usuariosLista.filter(
-    (u) => u.role === 'MODERADOR' || u.role === 'ADMIN'
+    (u) => u.role === 'MODERADOR'
   ).length;
 
   return (
@@ -453,7 +453,7 @@ export function Profile({ onBackToFeed }: ProfileProps) {
             ) : usuariosFiltrados.length > 0 ? (
               <div className="divide-y divide-slate-100 dark:divide-[#2F2F2F]">
                 {usuariosFiltrados.map((item) => {
-                  const ehMod = item.role === 'MODERADOR' || item.role === 'ADMIN';
+                  const ehMod = item.role === 'MODERADOR';
                   const ehProprioUsuario = item.id === usuario?.id;
                   const avatarItem = getImagemUrl(item.fotoUrl);
                   const inicialItem = item.nome.trim().charAt(0).toUpperCase() || 'U';

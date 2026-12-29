@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Save, Loader2, User, BookOpen, MapPin, AlignLeft, Camera, ImagePlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { api, getImagemUrl } from '../services/api';
+import { api, getImagemUrl, mensagemDeErro } from '../services/api';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -31,6 +31,7 @@ const CAMPI_UERJ = [
 ];
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const TIPOS_IMAGEM = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   const { usuario, atualizarDadosUsuario } = useAuth();
@@ -103,8 +104,8 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setErro('Por favor, selecione um arquivo de imagem válido (JPG, PNG ou WebP).');
+    if (!TIPOS_IMAGEM.includes(file.type)) {
+      setErro('Por favor, selecione um arquivo de imagem válido (JPG, PNG, WebP ou GIF).');
       return;
     }
 
@@ -178,7 +179,7 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
       onClose();
     } catch (err) {
       console.error(err);
-      setErro('Erro ao atualizar perfil. Verifique a conexão com o servidor.');
+      setErro(mensagemDeErro(err));
     } finally {
       setLoading(false);
     }
@@ -276,14 +277,14 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
             <input
               ref={fotoInputRef}
               type="file"
-              accept="image/*"
+              accept={TIPOS_IMAGEM.join(',')}
               onChange={(e) => handleSelecionarImagem(e, 'foto')}
               className="hidden"
             />
             <input
               ref={bannerInputRef}
               type="file"
-              accept="image/*"
+              accept={TIPOS_IMAGEM.join(',')}
               onChange={(e) => handleSelecionarImagem(e, 'banner')}
               className="hidden"
             />

@@ -1,210 +1,99 @@
 package br.uerj.connect.service
 
 import br.uerj.connect.dto.AtualizarUsuarioRequest
-import br.uerj.connect.dto.CadastroUsuarioRequest
-import br.uerj.connect.dto.LoginRequest
 import br.uerj.connect.dto.UsuarioResponse
-import br.uerj.connect.model.Usuario
+import br.uerj.connect.dto.toResponse
+import br.uerj.connect.exception.AcessoNegadoException
+import br.uerj.connect.model.Papel
 import br.uerj.connect.repository.UsuarioRepository
-import org.springframework.beans.factory.annotation.Value
-import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.multipart.MultipartFile
-import java.nio.file.Files
-import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
-import java.util.UUID
 
 @Service
 class UsuarioService(
     private val usuarioRepository: UsuarioRepository,
-    private val passwordEncoder: PasswordEncoder,
-    @Value("\${app.upload.dir:uploads}")
-    private val uploadDir: String
+    private val permissaoService: PermissaoService,
+    private val arquivoService: ArquivoService
 ) {
 
-    @Transactional
-    fun cadastrar(request: CadastroUsuarioRequest): UsuarioResponse {
-        if (usuarioRepository.existsByEmail(request.email)) {
-            throw IllegalArgumentException("Já existe um usuário cadastrado com este e-mail.")
-        }
-
-        if (usuarioRepository.existsByMatricula(request.matricula)) {
-            throw IllegalArgumentException("Já existe um usuário cadastrado com esta matrícula.")
-        }
-
-        // O primeiro usuário cadastrado no banco se torna MODERADOR automaticamente; os demais entram como ALUNO
-        val roleAtribuida = if (usuarioRepository.count() == 0L) "MODERADOR" else "ALUNO"
-
-        val hashGerado = passwordEncoder.encode(request.senha)
-            ?: throw IllegalStateException("Erro ao gerar o hash da senha.")
-
-        val novoUsuario = Usuario(
-            nome = request.nome,
-            email = request.email,
-            matricula = request.matricula,
-            senhaHash = hashGerado,
-            curso = request.curso,
-            role = roleAtribuida
-        )
-
-        val salvo = usuarioRepository.save(novoUsuario)
-        return toResponse(salvo)
-    }
-
-    fun autenticar(request: LoginRequest): UsuarioResponse {
-        val usuario = usuarioRepository.findByEmail(request.email)
-            .orElseThrow { IllegalArgumentException("Credenciais inválidas: e-mail ou senha incorretos.") }
-
-        if (!passwordEncoder.matches(request.senha, usuario.senhaHash)) {
-            throw IllegalArgumentException("Credenciais inválidas: e-mail ou senha incorretos.")
-        }
-
-        return toResponse(usuario)
-    }
-
-    fun buscarPorId(id: Long): UsuarioResponse {
-        val usuario = usuarioRepository.findById(id)
-            .orElseThrow { IllegalArgumentException("Usuário não encontrado com ID: $id") }
-        return toResponse(usuario)
-    }
+    fun buscarPorId(id: Long): UsuarioResponse = permissaoService.buscarUsuario(id).toResponse()
 
     fun listarTodosUsuarios(solicitanteId: Long): List<UsuarioResponse> {
-        validarModerador(solicitanteId)
+        exigirModerador(solicitanteId)
         return usuarioRepository.findAll()
             .sortedBy { it.nome.lowercase() }
-            .map { toResponse(it) }
+            .map { it.toResponse() }
     }
 
     @Transactional
-    fun atualizarPerfil(id: Long, request: AtualizarUsuarioRequest): UsuarioResponse {
-        val usuario = usuarioRepository.findById(id).orElseThrow {
-            IllegalArgumentException("Usuário não encontrado com o ID: $id")
-        }
+    fun atualizarPerfil(id: Long, solicitanteId: Long, request: AtualizarUsuarioRequest): UsuarioResponse {
+        exigirProprioPerfil(id, solicitanteId)
 
-        val usuarioAtualizado = usuario.copy(
+        val usuarioAtualizado = permissaoService.buscarUsuario(id).copy(
             nome = request.nome.trim(),
             curso = request.curso.trim(),
             campus = request.campus?.trim()?.takeIf { it.isNotEmpty() },
             bio = request.bio?.trim()?.takeIf { it.isNotEmpty() }
         )
 
-        val salvo = usuarioRepository.save(usuarioAtualizado)
-        return toResponse(salvo)
+        return usuarioRepository.save(usuarioAtualizado).toResponse()
     }
 
     @Transactional
-    fun atualizarImagens(id: Long, foto: MultipartFile?, banner: MultipartFile?): UsuarioResponse {
-        val usuario = usuarioRepository.findById(id).orElseThrow {
-            IllegalArgumentException("Usuário não encontrado com o ID: $id")
-        }
+    fun atualizarImagens(
+        id: Long,
+        solicitanteId: Long,
+        foto: MultipartFile?,
+        banner: MultipartFile?
+    ): UsuarioResponse {
+        exigirProprioPerfil(id, solicitanteId)
+        val usuario = permissaoService.buscarUsuario(id)
+        // Guardadas antes de salvar, pois o save atualiza também o objeto já carregado
+        val fotoAntiga = usuario.fotoUrl
+        val bannerAntigo = usuario.bannerUrl
 
-        val novaFotoUrl = if (foto != null && !foto.isEmpty) {
-            removerArquivoAntigo(usuario.fotoUrl)
-            salvarImagem(foto, "avatar_$id")
-        } else {
-            usuario.fotoUrl
-        }
+        // Confere as duas imagens antes de gravar qualquer uma
+        listOfNotNull(foto, banner).forEach { arquivoService.validarImagemPerfil(it) }
 
-        val novoBannerUrl = if (banner != null && !banner.isEmpty) {
-            removerArquivoAntigo(usuario.bannerUrl)
-            salvarImagem(banner, "banner_$id")
-        } else {
-            usuario.bannerUrl
-        }
-
-        val usuarioAtualizado = usuario.copy(
-            fotoUrl = novaFotoUrl,
-            bannerUrl = novoBannerUrl
+        val atualizado = usuarioRepository.saveAndFlush(
+            usuario.copy(
+                fotoUrl = foto?.let { arquivoService.salvarImagemPerfil(it, "avatar_$id") } ?: fotoAntiga,
+                bannerUrl = banner?.let { arquivoService.salvarImagemPerfil(it, "banner_$id") } ?: bannerAntigo
+            )
         )
 
-        val salvo = usuarioRepository.save(usuarioAtualizado)
-        return toResponse(salvo)
+        if (foto != null) arquivoService.removerImagemPerfil(fotoAntiga)
+        if (banner != null) arquivoService.removerImagemPerfil(bannerAntigo)
+        return atualizado.toResponse()
     }
 
     @Transactional
     fun concederModerador(moderadorId: Long, alvoId: Long): UsuarioResponse {
-        validarModerador(moderadorId)
-
-        val alvo = usuarioRepository.findById(alvoId).orElseThrow {
-            IllegalArgumentException("Usuário alvo não encontrado.")
-        }
-
-        val alvoAtualizado = alvo.copy(role = "MODERADOR")
-        val salvo = usuarioRepository.save(alvoAtualizado)
-        return toResponse(salvo)
+        exigirModerador(moderadorId)
+        return alterarPapel(alvoId, Papel.MODERADOR)
     }
 
     @Transactional
     fun revogarModerador(moderadorId: Long, alvoId: Long): UsuarioResponse {
-        validarModerador(moderadorId)
+        exigirModerador(moderadorId)
 
         if (moderadorId == alvoId) {
             throw IllegalArgumentException("Você não pode remover sua própria permissão de moderador.")
         }
 
-        val alvo = usuarioRepository.findById(alvoId).orElseThrow {
-            IllegalArgumentException("Usuário alvo não encontrado.")
-        }
-
-        val alvoAtualizado = alvo.copy(role = "ALUNO")
-        val salvo = usuarioRepository.save(alvoAtualizado)
-        return toResponse(salvo)
+        return alterarPapel(alvoId, Papel.ALUNO)
     }
 
-    private fun validarModerador(solicitanteId: Long): Usuario {
-        val solicitante = usuarioRepository.findById(solicitanteId).orElseThrow {
-            IllegalArgumentException("Moderador solicitante não encontrado.")
-        }
+    private fun alterarPapel(alvoId: Long, papel: String): UsuarioResponse =
+        usuarioRepository.save(permissaoService.buscarUsuario(alvoId).copy(role = papel)).toResponse()
 
-        if (solicitante.role != "MODERADOR" && solicitante.role != "ADMIN") {
-            throw IllegalStateException("Apenas moderadores podem gerenciar permissões de usuários.")
-        }
+    private fun exigirModerador(usuarioId: Long) =
+        permissaoService.exigirModerador(usuarioId, "Apenas moderadores podem gerenciar usuários e papéis.")
 
-        return solicitante
-    }
-
-    private fun salvarImagem(arquivo: MultipartFile, prefixo: String): String {
-        val diretorioUpload = Paths.get(uploadDir, "perfis").toAbsolutePath().normalize()
-        Files.createDirectories(diretorioUpload)
-
-        val extensao = arquivo.originalFilename
-            ?.substringAfterLast('.', "")
-            ?.takeIf { it.isNotBlank() }
-            ?: "jpg"
-
-        val nomeArquivo = "${prefixo}_${UUID.randomUUID()}.$extensao"
-        val destino = diretorioUpload.resolve(nomeArquivo)
-
-        arquivo.inputStream.use { input ->
-            Files.copy(input, destino, StandardCopyOption.REPLACE_EXISTING)
-        }
-
-        return "/uploads/perfis/$nomeArquivo"
-    }
-
-    private fun removerArquivoAntigo(urlRelativa: String?) {
-        if (urlRelativa.isNullOrBlank() || !urlRelativa.startsWith("/uploads/")) return
-        try {
-            val subCaminho = urlRelativa.removePrefix("/uploads/")
-            val caminho = Paths.get(uploadDir).toAbsolutePath().normalize().resolve(subCaminho)
-            Files.deleteIfExists(caminho)
-        } catch (_: Exception) {
-            // Ignora falha ao remover arquivo antigo para não bloquear a atualização
+    private fun exigirProprioPerfil(id: Long, solicitanteId: Long) {
+        if (id != solicitanteId) {
+            throw AcessoNegadoException("Você só pode alterar o próprio perfil.")
         }
     }
-
-    private fun toResponse(usuario: Usuario) = UsuarioResponse(
-        id = usuario.id,
-        nome = usuario.nome,
-        email = usuario.email,
-        matricula = usuario.matricula,
-        curso = usuario.curso,
-        campus = usuario.campus,
-        bio = usuario.bio,
-        fotoUrl = usuario.fotoUrl,
-        bannerUrl = usuario.bannerUrl,
-        role = usuario.role
-    )
 }

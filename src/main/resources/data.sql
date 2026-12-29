@@ -25,8 +25,3 @@ SELECT setval(
         pg_sequence_last_value(pg_get_serial_sequence('tb_categorias', 'id')::regclass)
     )
 );
-
--- Inserir Usuário Inicial de Teste
-INSERT INTO tb_usuarios (id, nome, email, matricula, senha_hash, curso) VALUES 
-(1, 'Pedro Henrique', 'pedro.andrade@aluno.uerj.br', '20221000001', 'senha123', 'Ciência da Computação')
-ON CONFLICT (id) DO NOTHING;

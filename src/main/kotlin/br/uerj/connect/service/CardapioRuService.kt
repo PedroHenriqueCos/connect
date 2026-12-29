@@ -3,11 +3,9 @@ package br.uerj.connect.service
 import br.uerj.connect.dto.AtualizarRefeicaoRequest
 import br.uerj.connect.dto.CardapioRuResponse
 import br.uerj.connect.dto.RefeicaoDto
-import br.uerj.connect.exception.AcessoNegadoException
+import br.uerj.connect.exception.NaoEncontradoException
 import br.uerj.connect.model.CardapioRu
-import br.uerj.connect.model.Usuario
 import br.uerj.connect.repository.CardapioRuRepository
-import br.uerj.connect.repository.UsuarioRepository
 import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,7 +14,7 @@ import java.time.LocalDateTime
 @Service
 class CardapioRuService(
     private val repository: CardapioRuRepository,
-    private val usuarioRepository: UsuarioRepository
+    private val permissaoService: PermissaoService
 ) {
 
     @PostConstruct
@@ -136,7 +134,7 @@ class CardapioRuService(
     @Transactional
     fun confirmarCardapio(id: Long): CardapioRuResponse {
         val item = repository.findById(id).orElseThrow {
-            IllegalArgumentException("Dia do cardápio não encontrado com ID: $id")
+            NaoEncontradoException("Dia do cardápio não encontrado.")
         }
         val atualizado = item.copy(confirmacoes = item.confirmacoes + 1)
         val salvo = repository.save(atualizado)
@@ -145,10 +143,13 @@ class CardapioRuService(
 
     @Transactional
     fun atualizarRefeicao(id: Long, solicitanteId: Long, request: AtualizarRefeicaoRequest): CardapioRuResponse {
-        val moderador = validarModerador(solicitanteId)
+        val moderador = permissaoService.exigirModerador(
+            solicitanteId,
+            "Apenas moderadores podem alterar o cardápio."
+        )
 
         val item = repository.findById(id).orElseThrow {
-            IllegalArgumentException("Dia do cardápio não encontrado com ID: $id")
+            NaoEncontradoException("Dia do cardápio não encontrado.")
         }
 
         val comRefeicao = if (request.mealType == "lunch") {
@@ -180,18 +181,6 @@ class CardapioRuService(
             )
         )
         return toResponse(salvo)
-    }
-
-    private fun validarModerador(solicitanteId: Long): Usuario {
-        val solicitante = usuarioRepository.findById(solicitanteId).orElseThrow {
-            IllegalArgumentException("Usuário solicitante não encontrado.")
-        }
-
-        if (solicitante.role != "MODERADOR" && solicitante.role != "ADMIN") {
-            throw AcessoNegadoException("Apenas moderadores podem alterar o cardápio.")
-        }
-
-        return solicitante
     }
 
     private fun toResponse(entity: CardapioRu) = CardapioRuResponse(

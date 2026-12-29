@@ -1,5 +1,4 @@
-const API_BASE_URL = 'http://localhost:8080/api';
-export const BACKEND_BASE_URL = 'http://localhost:8080';
+import { apiFetch, API_BASE_URL, BACKEND_BASE_URL } from './http';
 
 export function getImagemUrl(caminho?: string | null): string | undefined {
   if (!caminho) return undefined;
@@ -27,15 +26,11 @@ export interface TopicoResponse {
   salvo: boolean;
 }
 
-export interface AtualizarTopicoPayload {
+export interface TopicoPayload {
   titulo: string;
   conteudo: string;
   categoriaId: number;
   link: string | null;
-}
-
-export interface CriarTopicoPayload extends AtualizarTopicoPayload {
-  usuarioId: number;
 }
 
 export interface ComentarioResponse {
@@ -50,7 +45,6 @@ export interface ComentarioResponse {
 
 export interface CriarComentarioPayload {
   conteudo: string;
-  usuarioId: number;
 }
 
 export interface AtualizarPerfilPayload {
@@ -111,6 +105,13 @@ export interface LoginData {
   senha: string;
 }
 
+// Recebida no login e na confirmação do cadastro
+export interface Sessao {
+  token: string;
+  expiraEm: string;
+  usuario: Usuario;
+}
+
 export interface AvisoResponse {
   id: number;
   titulo: string;
@@ -148,7 +149,7 @@ export function mensagemDeErro(err: unknown): string {
 }
 
 // Helper para extrair apenas o campo "message" do JSON de erro do Spring Boot
-async function extrairMensagemErro(response: Response, fallback: string): Promise<string> {
+export async function extrairMensagemErro(response: Response, fallback: string): Promise<string> {
   const texto = await response.text();
   if (!texto) return fallback;
 
@@ -163,7 +164,7 @@ async function extrairMensagemErro(response: Response, fallback: string): Promis
 export const api = {
   // Listar as categorias do fórum
   async getCategorias(): Promise<Categoria[]> {
-    const response = await fetch(`${API_BASE_URL}/categorias`);
+    const response = await apiFetch('/categorias');
     if (!response.ok) {
       throw new Error(`Erro ao buscar categorias: ${response.statusText}`);
     }
@@ -171,9 +172,9 @@ export const api = {
   },
 
   // Criar uma categoria ou, quando o ID é informado, editar a existente (apenas moderadores)
-  async salvarCategoria(id: number | null, solicitanteId: number, payload: CategoriaPayload): Promise<Categoria> {
+  async salvarCategoria(id: number | null, payload: CategoriaPayload): Promise<Categoria> {
     const caminho = id === null ? '/categorias' : `/categorias/${id}`;
-    const response = await fetch(`${API_BASE_URL}${caminho}?solicitanteId=${solicitanteId}`, {
+    const response = await apiFetch(caminho, {
       method: id === null ? 'POST' : 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -189,8 +190,8 @@ export const api = {
   },
 
   // Excluir uma categoria sem tópicos (apenas moderadores)
-  async excluirCategoria(id: number, solicitanteId: number): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/categorias/${id}?solicitanteId=${solicitanteId}`, {
+  async excluirCategoria(id: number): Promise<void> {
+    const response = await apiFetch(`/categorias/${id}`, {
       method: 'DELETE',
     });
 
@@ -201,8 +202,8 @@ export const api = {
   },
 
   // Listar todos os tópicos
-  async getTopicos(usuarioId: number): Promise<TopicoResponse[]> {
-    const response = await fetch(`${API_BASE_URL}/topicos?usuarioId=${usuarioId}`);
+  async getTopicos(): Promise<TopicoResponse[]> {
+    const response = await apiFetch('/topicos');
     if (!response.ok) {
       throw new Error(`Erro ao buscar tópicos: ${response.statusText}`);
     }
@@ -210,8 +211,8 @@ export const api = {
   },
 
   // Criar um novo tópico
-  async criarTopico(payload: CriarTopicoPayload): Promise<TopicoResponse> {
-    const response = await fetch(`${API_BASE_URL}/topicos`, {
+  async criarTopico(payload: TopicoPayload): Promise<TopicoResponse> {
+    const response = await apiFetch('/topicos', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -227,8 +228,8 @@ export const api = {
   },
 
   // Editar um tópico (somente o autor)
-  async atualizarTopico(id: number, solicitanteId: number, payload: AtualizarTopicoPayload): Promise<TopicoResponse> {
-    const response = await fetch(`${API_BASE_URL}/topicos/${id}?solicitanteId=${solicitanteId}`, {
+  async atualizarTopico(id: number, payload: TopicoPayload): Promise<TopicoResponse> {
+    const response = await apiFetch(`/topicos/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -244,8 +245,8 @@ export const api = {
   },
 
   // Curtir ou descurtir um tópico
-  async alternarCurtida(id: number, usuarioId: number): Promise<TopicoResponse> {
-    const response = await fetch(`${API_BASE_URL}/topicos/${id}/curtir?usuarioId=${usuarioId}`, {
+  async alternarCurtida(id: number): Promise<TopicoResponse> {
+    const response = await apiFetch(`/topicos/${id}/curtir`, {
       method: 'POST',
     });
 
@@ -257,8 +258,8 @@ export const api = {
   },
 
   // Salvar um tópico ou removê-lo dos salvos
-  async alternarSalvamento(id: number, usuarioId: number): Promise<TopicoResponse> {
-    const response = await fetch(`${API_BASE_URL}/topicos/${id}/salvar?usuarioId=${usuarioId}`, {
+  async alternarSalvamento(id: number): Promise<TopicoResponse> {
+    const response = await apiFetch(`/topicos/${id}/salvar`, {
       method: 'POST',
     });
 
@@ -270,8 +271,8 @@ export const api = {
   },
 
   // Listar os tópicos salvos pelo usuário
-  async getTopicosSalvos(usuarioId: number): Promise<TopicoResponse[]> {
-    const response = await fetch(`${API_BASE_URL}/topicos/salvos?usuarioId=${usuarioId}`);
+  async getTopicosSalvos(): Promise<TopicoResponse[]> {
+    const response = await apiFetch('/topicos/salvos');
 
     if (!response.ok) {
       throw new Error(`Erro ao buscar tópicos salvos: ${response.statusText}`);
@@ -282,7 +283,7 @@ export const api = {
 
   // Listar comentários de um tópico
   async getComentarios(topicoId: number): Promise<ComentarioResponse[]> {
-    const response = await fetch(`${API_BASE_URL}/topicos/${topicoId}/comentarios`);
+    const response = await apiFetch(`/topicos/${topicoId}/comentarios`);
     if (!response.ok) {
       throw new Error(`Erro ao buscar comentários: ${response.statusText}`);
     }
@@ -291,7 +292,7 @@ export const api = {
 
   // Enviar novo comentário
   async criarComentario(topicoId: number, payload: CriarComentarioPayload): Promise<ComentarioResponse> {
-    const response = await fetch(`${API_BASE_URL}/topicos/${topicoId}/comentarios`, {
+    const response = await apiFetch(`/topicos/${topicoId}/comentarios`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -305,9 +306,9 @@ export const api = {
     return response.json();
   },
 
-  // Deletar um tópico com validação do usuário solicitante
-  async deletarTopico(id: number, solicitanteId: number): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/topicos/${id}?solicitanteId=${solicitanteId}`, {
+  // Deletar um tópico (autor ou moderador)
+  async deletarTopico(id: number): Promise<void> {
+    const response = await apiFetch(`/topicos/${id}`, {
       method: 'DELETE',
     });
     if (!response.ok) {
@@ -316,9 +317,9 @@ export const api = {
     }
   },
 
-  // Deletar um comentário
+  // Deletar um comentário (autor ou moderador)
   async deletarComentario(topicoId: number, comentarioId: number): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/topicos/${topicoId}/comentarios/${comentarioId}`, {
+    const response = await apiFetch(`/topicos/${topicoId}/comentarios/${comentarioId}`, {
       method: 'DELETE',
     });
     if (!response.ok) {
@@ -328,7 +329,7 @@ export const api = {
 
   // Atualizar dados cadastrais do perfil
   async atualizarPerfil(id: number, payload: AtualizarPerfilPayload): Promise<Usuario> {
-    const response = await fetch(`${API_BASE_URL}/usuarios/${id}`, {
+    const response = await apiFetch(`/usuarios/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -353,7 +354,7 @@ export const api = {
       formData.append('banner', banner);
     }
 
-    const response = await fetch(`${API_BASE_URL}/usuarios/${id}/imagens`, {
+    const response = await apiFetch(`/usuarios/${id}/imagens`, {
       method: 'POST',
       body: formData,
     });
@@ -365,9 +366,9 @@ export const api = {
     return response.json();
   },
 
-  // Promover aluno a Moderador (Requer ID de quem solicita)
-  async promoverParaModerador(alvoId: number, solicitanteId: number): Promise<Usuario> {
-    const res = await fetch(`${API_BASE_URL}/usuarios/${alvoId}/promover?solicitanteId=${solicitanteId}`, {
+  // Promover aluno a Moderador (Apenas Moderadores)
+  async promoverParaModerador(alvoId: number): Promise<Usuario> {
+    const res = await apiFetch(`/usuarios/${alvoId}/promover`, {
       method: 'PATCH',
     });
     if (!res.ok) {
@@ -377,9 +378,18 @@ export const api = {
     return res.json();
   },
 
+  // Obter os dados atuais do usuário logado
+  async getUsuarioLogado(): Promise<Usuario> {
+    const res = await apiFetch('/usuarios/eu');
+    if (!res.ok) {
+      throw new Error('Falha ao carregar os dados do usuário.');
+    }
+    return res.json();
+  },
+
   // Listar todos os usuários (Apenas Moderadores)
-  async getUsuarios(solicitanteId: number): Promise<Usuario[]> {
-    const res = await fetch(`${API_BASE_URL}/usuarios?solicitanteId=${solicitanteId}`);
+  async getUsuarios(): Promise<Usuario[]> {
+    const res = await apiFetch('/usuarios');
     if (!res.ok) {
       const mensagem = await extrairMensagemErro(res, 'Falha ao carregar lista de usuários.');
       throw new Error(mensagem);
@@ -388,8 +398,8 @@ export const api = {
   },
 
   // Remover permissão de Moderador
-  async revogarModerador(alvoId: number, solicitanteId: number): Promise<Usuario> {
-    const res = await fetch(`${API_BASE_URL}/usuarios/${alvoId}/revogar-moderador?solicitanteId=${solicitanteId}`, {
+  async revogarModerador(alvoId: number): Promise<Usuario> {
+    const res = await apiFetch(`/usuarios/${alvoId}/revogar-moderador`, {
       method: 'PATCH',
     });
     if (!res.ok) {
@@ -401,7 +411,7 @@ export const api = {
 
   // Obter o cardápio da semana (RU)
   async getCardapioSemana(): Promise<DayMenuData[]> {
-    const res = await fetch(`${API_BASE_URL}/ru/semana`);
+    const res = await apiFetch('/ru/semana');
     if (!res.ok) {
       throw new Error('Falha ao carregar o cardápio da semana');
     }
@@ -410,7 +420,7 @@ export const api = {
 
   // Confirmar veracidade do cardápio de um dia
   async confirmarCardapio(id: number): Promise<DayMenuData> {
-    const res = await fetch(`${API_BASE_URL}/ru/${id}/confirmar`, {
+    const res = await apiFetch(`/ru/${id}/confirmar`, {
       method: 'PATCH',
     });
     if (!res.ok) {
@@ -420,8 +430,8 @@ export const api = {
   },
 
   // Atualizar refeição do RU (Moderação)
-  async atualizarRefeicao(id: number, solicitanteId: number, payload: AtualizarRefeicaoPayload): Promise<DayMenuData> {
-    const res = await fetch(`${API_BASE_URL}/ru/${id}/refeicao?solicitanteId=${solicitanteId}`, {
+  async atualizarRefeicao(id: number, payload: AtualizarRefeicaoPayload): Promise<DayMenuData> {
+    const res = await apiFetch(`/ru/${id}/refeicao`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -437,7 +447,7 @@ export const api = {
 
   // Listar todos os avisos
   async getAvisos(): Promise<AvisoResponse[]> {
-    const res = await fetch(`${API_BASE_URL}/avisos`);
+    const res = await apiFetch('/avisos');
     if (!res.ok) {
       throw new Error('Falha ao carregar avisos.');
     }
@@ -445,8 +455,8 @@ export const api = {
   },
 
   // Criar aviso (Moderador)
-  async criarAviso(solicitanteId: number, payload: AvisoPayload): Promise<AvisoResponse> {
-    const res = await fetch(`${API_BASE_URL}/avisos?solicitanteId=${solicitanteId}`, {
+  async criarAviso(payload: AvisoPayload): Promise<AvisoResponse> {
+    const res = await apiFetch('/avisos', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -461,8 +471,8 @@ export const api = {
   },
 
   // Atualizar aviso (Moderador)
-  async atualizarAviso(id: number, solicitanteId: number, payload: AvisoPayload): Promise<AvisoResponse> {
-    const res = await fetch(`${API_BASE_URL}/avisos/${id}?solicitanteId=${solicitanteId}`, {
+  async atualizarAviso(id: number, payload: AvisoPayload): Promise<AvisoResponse> {
+    const res = await apiFetch(`/avisos/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -477,8 +487,8 @@ export const api = {
   },
 
   // Excluir aviso (Moderador)
-  async deletarAviso(id: number, solicitanteId: number): Promise<void> {
-    const res = await fetch(`${API_BASE_URL}/avisos/${id}?solicitanteId=${solicitanteId}`, {
+  async deletarAviso(id: number): Promise<void> {
+    const res = await apiFetch(`/avisos/${id}`, {
       method: 'DELETE',
     });
     if (!res.ok) {
@@ -488,23 +498,8 @@ export const api = {
   },
 };
 
-// Funções de Autenticação
-export async function cadastrarUsuario(dados: CadastroData): Promise<Usuario> {
-  const response = await fetch(`${API_BASE_URL}/auth/cadastrar`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(dados),
-  });
-
-  if (!response.ok) {
-    const mensagem = await extrairMensagemErro(response, 'Erro ao realizar cadastro.');
-    throw new Error(mensagem);
-  }
-
-  return response.json();
-}
-
-export async function loginUsuario(dados: LoginData): Promise<Usuario> {
+// Funções de Autenticação (públicas, sem token)
+export async function loginUsuario(dados: LoginData): Promise<Sessao> {
   const response = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -539,7 +534,7 @@ export async function solicitarCodigoCadastro(dados: CadastroData): Promise<{ me
   return res.json();
 }
 
-export async function confirmarCadastroUsuario(dados: ConfirmarCadastroData): Promise<Usuario> {
+export async function confirmarCadastroUsuario(dados: ConfirmarCadastroData): Promise<Sessao> {
   const res = await fetch(`${API_BASE_URL}/auth/confirmar-cadastro`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

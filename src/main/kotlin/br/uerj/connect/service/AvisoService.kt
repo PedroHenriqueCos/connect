@@ -2,10 +2,9 @@ package br.uerj.connect.service
 
 import br.uerj.connect.dto.AvisoRequest
 import br.uerj.connect.dto.AvisoResponse
-import br.uerj.connect.exception.AcessoNegadoException
+import br.uerj.connect.exception.NaoEncontradoException
 import br.uerj.connect.model.Aviso
 import br.uerj.connect.repository.AvisoRepository
-import br.uerj.connect.repository.UsuarioRepository
 import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -14,7 +13,7 @@ import java.time.LocalDateTime
 @Service
 class AvisoService(
     private val avisoRepository: AvisoRepository,
-    private val usuarioRepository: UsuarioRepository
+    private val permissaoService: PermissaoService
 ) {
 
     @PostConstruct
@@ -65,7 +64,7 @@ class AvisoService(
         validarModerador(solicitanteId)
 
         val avisoExistente = avisoRepository.findById(id).orElseThrow {
-            IllegalArgumentException("Aviso não encontrado com o ID: $id")
+            NaoEncontradoException("Aviso não encontrado.")
         }
 
         val avisoAtualizado = avisoExistente.copy(
@@ -85,20 +84,14 @@ class AvisoService(
         validarModerador(solicitanteId)
 
         if (!avisoRepository.existsById(id)) {
-            throw IllegalArgumentException("Aviso não encontrado com o ID: $id")
+            throw NaoEncontradoException("Aviso não encontrado.")
         }
 
         avisoRepository.deleteById(id)
     }
 
     private fun validarModerador(solicitanteId: Long) =
-        usuarioRepository.findById(solicitanteId).orElseThrow {
-            IllegalArgumentException("Usuário solicitante não encontrado.")
-        }.also { usuario ->
-            if (usuario.role != "MODERADOR" && usuario.role != "ADMIN") {
-                throw AcessoNegadoException("Apenas moderadores podem gerenciar avisos.")
-            }
-        }
+        permissaoService.exigirModerador(solicitanteId, "Apenas moderadores podem gerenciar avisos.")
 
     private fun toResponse(aviso: Aviso) = AvisoResponse(
         id = aviso.id,
