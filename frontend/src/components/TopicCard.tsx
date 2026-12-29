@@ -253,22 +253,24 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
   return (
     <>
-      <article className="bg-white dark:bg-[#1E1E1E] rounded-2xl p-6 shadow-sm border-2 border-uerj-blue/30 hover:border-uerj-blue dark:border-zinc-700 dark:hover:border-yellow-400 transition-all space-y-4">
+      <article className="bg-white dark:bg-[#1E1E1E] rounded-2xl p-4 sm:p-6 shadow-sm border-2 border-uerj-blue/30 hover:border-uerj-blue dark:border-zinc-700 dark:hover:border-yellow-400 transition-all space-y-4">
         {/* Cabeçalho */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-[#27272a] border border-slate-200 dark:border-zinc-700 flex items-center justify-center font-bold text-slate-700 dark:text-zinc-200">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 shrink-0 rounded-full bg-slate-100 dark:bg-[#27272a] border border-slate-200 dark:border-zinc-700 flex items-center justify-center font-bold text-slate-700 dark:text-zinc-200">
               {author ? author.charAt(0).toUpperCase() : 'U'}
             </div>
-            <div>
+            <div className="min-w-0 break-words">
               <h4 className="font-bold text-slate-800 dark:text-zinc-100 text-sm">{author}</h4>
               <p className="text-slate-400 dark:text-zinc-400 text-xs">{course}</p>
+              {/* No celular, a data fica abaixo do curso para não espremer o nome */}
+              <p className="sm:hidden text-xs text-slate-400 dark:text-zinc-500 whitespace-nowrap">{createdAt}</p>
             </div>
           </div>
 
           {/* Data e Botões de Editar e Deletar Tópico */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400 dark:text-zinc-500">{createdAt}</span>
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <span className="hidden sm:inline text-xs text-slate-400 dark:text-zinc-500 whitespace-nowrap">{createdAt}</span>
             {isAuthor && (
               <button
                 onClick={() => setIsEditOpen(true)}
@@ -305,8 +307,8 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
         {/* Conteúdo */}
         <div className="space-y-1.5">
-          <h3 className="font-bold text-slate-900 dark:text-zinc-100 text-base leading-snug">{title}</h3>
-          <p className="text-slate-600 dark:text-zinc-300 text-xs leading-relaxed">{content}</p>
+          <h3 className="font-bold text-slate-900 dark:text-zinc-100 text-base leading-snug break-words">{title}</h3>
+          <p className="text-slate-600 dark:text-zinc-300 text-xs leading-relaxed break-words">{content}</p>
           {link && isLinkValido(link) && (
             <a
               href={link}
@@ -322,11 +324,11 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
         </div>
 
         {/* Ações */}
-        <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-[#2F2F2F] text-xs text-slate-500 dark:text-zinc-400">
+        <div className="flex flex-wrap items-center justify-between gap-y-1 pt-3 border-t border-slate-100 dark:border-[#2F2F2F] text-[11px] sm:text-xs whitespace-nowrap text-slate-500 dark:text-zinc-400">
           <button
             onClick={handleVote}
             disabled={isVoting}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
               hasVoted
                 ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-bold'
                 : 'hover:bg-slate-50 dark:hover:bg-[#27272a] text-slate-600 dark:text-zinc-300'
@@ -338,7 +340,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
           <button
             onClick={toggleComments}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl transition-colors cursor-pointer ${
               showComments
                 ? 'bg-slate-100 dark:bg-[#27272a] font-bold text-slate-800 dark:text-zinc-100'
                 : 'hover:bg-slate-50 dark:hover:bg-[#27272a] text-slate-600 dark:text-zinc-300'
@@ -351,7 +353,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
           <button
             onClick={handleToggleSave}
             disabled={isSaving}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
               isSaved
                 ? 'bg-amber-50 dark:bg-yellow-400/15 text-uerj-blue dark:text-yellow-400 font-bold'
                 : 'hover:bg-slate-50 dark:hover:bg-[#27272a] text-slate-600 dark:text-zinc-300'
@@ -379,7 +381,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
                 disabled={!usuario || isSubmittingComment}
                 value={newCommentText}
                 onChange={e => setNewCommentText(e.target.value)}
-                className="flex-1 bg-slate-50 dark:bg-[#242424] border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 dark:disabled:bg-zinc-800 disabled:cursor-not-allowed placeholder:text-slate-400 dark:placeholder:text-zinc-500"
+                className="flex-1 min-w-0 bg-slate-50 dark:bg-[#242424] border border-slate-200 dark:border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 dark:disabled:bg-zinc-800 disabled:cursor-not-allowed placeholder:text-slate-400 dark:placeholder:text-zinc-500"
               />
               <button
                 type="submit"
@@ -405,11 +407,11 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
 
                   return (
                     <div key={c.id} className="bg-slate-50 dark:bg-[#242424] border border-slate-100 dark:border-zinc-700/60 p-3 rounded-xl space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-slate-700 dark:text-zinc-200">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="min-w-0 break-words font-bold text-slate-700 dark:text-zinc-200">
                           {c.autorNome} <span className="text-slate-400 dark:text-zinc-500 font-normal">({c.autorCurso})</span>
                         </span>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                           <span className="text-slate-400 dark:text-zinc-500">
                             {new Date(c.dataCriacao).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                           </span>
@@ -424,7 +426,7 @@ export function TopicCard(props: ExtendedTopicProps | { topic: ExtendedTopicProp
                           )}
                         </div>
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">{c.conteudo}</p>
+                      <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed break-words">{c.conteudo}</p>
                     </div>
                   );
                 })}

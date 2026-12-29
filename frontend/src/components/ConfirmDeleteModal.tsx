@@ -82,7 +82,7 @@ export function ConfirmDeleteModal({
 
         {/* Descrição */}
         <div className="px-6 pb-6">
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 leading-relaxed break-words">
             {description}
           </p>
         </div>

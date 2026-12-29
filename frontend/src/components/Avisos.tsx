@@ -333,14 +333,14 @@ export function Avisos({ onBackToFeed }: AvisosProps) {
           {avisos.map((aviso) => (
             <div
               key={aviso.id}
-              className={`rounded-3xl p-6 border shadow-sm transition-colors ${
+              className={`rounded-3xl p-4 sm:p-6 border shadow-sm transition-colors ${
                 aviso.destaque
                   ? 'bg-amber-50/60 border-uerj-yellow dark:bg-yellow-400/5 dark:border-yellow-400/60'
                   : 'bg-white border-slate-100 dark:bg-[#1E1E1E] dark:border-[#2F2F2F]'
               }`}
             >
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-2 border-l-4 border-uerj-yellow pl-4">
+              <div className="flex items-start justify-between gap-2 sm:gap-4">
+                <div className="min-w-0 break-words space-y-2 border-l-4 border-uerj-yellow pl-4">
                   <div className="flex flex-wrap items-center gap-2">
                     {aviso.destaque && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-uerj-yellow text-uerj-blue-dark">

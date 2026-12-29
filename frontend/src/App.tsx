@@ -230,8 +230,8 @@ export function App() {
                               index === 0 ? 'border-uerj-yellow' : 'border-blue-300'
                             } pl-3 space-y-0.5`}
                           >
-                            <p className="font-semibold text-white">{aviso.titulo}</p>
-                            <p className="text-blue-100 text-[11px] line-clamp-2">{aviso.conteudo}</p>
+                            <p className="font-semibold text-white break-words">{aviso.titulo}</p>
+                            <p className="text-blue-100 text-[11px] line-clamp-2 break-words">{aviso.conteudo}</p>
                           </div>
                         ))
                       ) : (

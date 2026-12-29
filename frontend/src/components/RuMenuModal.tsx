@@ -149,7 +149,7 @@ export function RuMenuModal({ isOpen, onClose, onMenuChange }: RuMenuModalProps)
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm flex items-center max-lg:items-center-safe justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#1E1E1E] w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-100 dark:border-[#2F2F2F] overflow-hidden my-8 transition-colors">
         
         {/* Cabeçalho */}
@@ -161,15 +161,15 @@ export function RuMenuModal({ isOpen, onClose, onMenuChange }: RuMenuModalProps)
             <X className="h-5 w-5" />
           </button>
 
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 dark:bg-zinc-800/80 flex items-center justify-center border border-white/20 dark:border-zinc-700">
+          <div className="flex items-center gap-3 max-sm:pr-10">
+            <div className="w-12 h-12 max-sm:shrink-0 rounded-2xl bg-white/10 dark:bg-zinc-800/80 flex items-center justify-center border border-white/20 dark:border-zinc-700">
               <Utensils className="h-6 w-6 text-uerj-yellow" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:gap-y-1">
                 <h2 className="text-lg font-bold">Restaurante Universitário</h2>
                 <span
-                  className={`border text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
+                  className={`border text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap flex items-center gap-1 ${
                     aberto
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
                       : 'bg-white/10 text-blue-100 border-white/20 dark:text-zinc-300'

@@ -207,7 +207,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
 
       {/* Modal de Publicação */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center max-lg:items-center-safe justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl shadow-xl border border-slate-100 dark:border-[#2F2F2F] w-full max-w-md p-6 space-y-4 my-8 transition-colors">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-100">Compartilhar sobre a Disciplina</h2>
@@ -339,7 +339,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
             {materiais.map(mat => (
               <div 
                 key={mat.id}
-                className="bg-white dark:bg-[#1E1E1E] p-4 rounded-2xl border-2 border-uerj-blue/20 dark:border-zinc-700 hover:border-uerj-blue dark:hover:border-yellow-400 shadow-xs transition-all flex flex-col justify-between"
+                className="bg-white dark:bg-[#1E1E1E] p-4 rounded-2xl border-2 border-uerj-blue/20 dark:border-zinc-700 hover:border-uerj-blue dark:hover:border-yellow-400 shadow-xs transition-all min-w-0 flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
@@ -359,24 +359,24 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                     )}
                   </div>
 
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-zinc-100 mb-1">{mat.titulo}</h3>
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-zinc-100 mb-1 break-words">{mat.titulo}</h3>
                   {mat.descricao && (
                     <p className="text-[11px] text-slate-600 dark:text-zinc-400 mb-3 leading-relaxed whitespace-pre-line break-words">{mat.descricao}</p>
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 dark:border-[#2F2F2F] flex items-center justify-between text-[11px]">
+                <div className="pt-3 border-t border-slate-100 dark:border-[#2F2F2F] flex items-center justify-between gap-2 text-[11px]">
                   <div className="flex items-center gap-2 text-slate-400 dark:text-zinc-500">
                     <span className="flex items-center gap-1"><User className="h-3 w-3" /> {mat.nomeAutor}</span>
                     <span>•</span>
-                    <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {new Date(mat.dataCriacao).toLocaleDateString('pt-BR')}</span>
+                    <span className="flex items-center gap-1 whitespace-nowrap"><Calendar className="h-3 w-3" /> {new Date(mat.dataCriacao).toLocaleDateString('pt-BR')}</span>
                   </div>
 
                   {materialService.ehArquivoEnviado(mat) ? (
                     <button
                       type="button"
                       onClick={() => handleAbrirArquivo(mat)}
-                      className="inline-flex items-center gap-1 font-bold text-uerj-blue hover:text-uerj-blue-dark dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors cursor-pointer"
+                      className="inline-flex shrink-0 items-center gap-1 font-bold text-uerj-blue hover:text-uerj-blue-dark dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors cursor-pointer"
                     >
                       Ver Arquivo
                       <ExternalLink className="h-3 w-3" />
@@ -386,7 +386,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                       href={mat.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-bold text-uerj-blue hover:text-uerj-blue-dark dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors"
+                      className="inline-flex shrink-0 items-center gap-1 font-bold text-uerj-blue hover:text-uerj-blue-dark dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors"
                     >
                       Abrir
                       <ExternalLink className="h-3 w-3" />

@@ -188,7 +188,7 @@ export function EditProfileModal({ isOpen, onClose }: EditProfileModalProps) {
   const inicialUsuario = (nome || usuario.nome || 'U').charAt(0).toUpperCase();
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm flex items-center max-lg:items-center-safe justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#1E1E1E] w-full max-w-md rounded-3xl shadow-2xl border border-slate-100 dark:border-[#2F2F2F] overflow-hidden my-8 transition-colors">
         
         {/* Topo do Modal */}
