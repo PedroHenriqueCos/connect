@@ -48,7 +48,7 @@ export function RuMenuModal({ isOpen, onClose, onMenuChange }: RuMenuModalProps)
   // Cópia da refeição em edição
   const [editForm, setEditForm] = useState<RefeicaoData | null>(null);
 
-  // Controlo de confirmações por ID de dia guardado no localStorage
+  // Controle de confirmações por ID de dia guardado no localStorage
   const [confirmedDays, setConfirmedDays] = useState<number[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('@connect:confirmed_ru_days') || '[]');
@@ -225,7 +225,7 @@ export function RuMenuModal({ isOpen, onClose, onMenuChange }: RuMenuModalProps)
         {loading ? (
           <div className="p-16 flex flex-col items-center justify-center gap-2 text-slate-400 dark:text-zinc-500">
             <Loader2 className="h-6 w-6 animate-spin text-uerj-blue dark:text-yellow-400" />
-            <span className="text-xs">A carregar o cardápio da semana...</span>
+            <span className="text-xs">Carregando o cardápio da semana...</span>
           </div>
         ) : !currentDay || !activeMeal ? (
           <div className="p-12 text-center text-xs text-slate-500 dark:text-zinc-400">

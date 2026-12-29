@@ -38,7 +38,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
   // Campos do formulário
   const [titulo, setTitulo] = useState('');
   const [url, setUrl] = useState('');
-  const [ficheiroSelecionado, setFicheiroSelecionado] = useState<File | null>(null);
+  const [arquivoSelecionado, setArquivoSelecionado] = useState<File | null>(null);
   const [descricao, setDescricao] = useState('');
   const [tipo, setTipo] = useState<Anexo>('NENHUM');
   const [submitting, setSubmitting] = useState(false);
@@ -64,7 +64,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
   const handleTipoChange = (novoTipo: Anexo) => {
     setTipo(novoTipo);
     setUrl('');
-    setFicheiroSelecionado(null);
+    setArquivoSelecionado(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -75,10 +75,10 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
     if (arquivo && arquivo.size > TAMANHO_MAXIMO) {
       alert('O arquivo deve ter no máximo 20 MB.');
       e.target.value = '';
-      setFicheiroSelecionado(null);
+      setArquivoSelecionado(null);
       return;
     }
-    setFicheiroSelecionado(arquivo);
+    setArquivoSelecionado(arquivo);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -94,12 +94,12 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
 
       // Se for imagem ou documento vindo do computador, faz upload primeiro
       if (tipo === 'IMAGEM' || tipo === 'DOCUMENTO') {
-        if (!ficheiroSelecionado) {
+        if (!arquivoSelecionado) {
           alert('Selecione um arquivo do seu computador ou escolha "Sem anexo".');
           setSubmitting(false);
           return;
         }
-        urlFinal = await materialService.fazerUploadArquivo(ficheiroSelecionado);
+        urlFinal = await materialService.fazerUploadArquivo(arquivoSelecionado);
       } else if (tipo === 'LINK' && !urlFinal) {
         alert('Informe o link ou escolha "Sem anexo".');
         setSubmitting(false);
@@ -116,7 +116,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
 
       setTitulo('');
       setUrl('');
-      setFicheiroSelecionado(null);
+      setArquivoSelecionado(null);
       setDescricao('');
       setTipo('NENHUM');
       setShowModal(false);
@@ -275,7 +275,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
               ) : (
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">
-                    Selecionar ficheiro do computador ({tipo === 'IMAGEM' ? 'PNG, JPG, WEBP, GIF' : 'PDF, DOC, DOCX, TXT, ZIP, RAR'})
+                    Selecionar arquivo do computador ({tipo === 'IMAGEM' ? 'PNG, JPG, WEBP, GIF' : 'PDF, DOC, DOCX, TXT, ZIP, RAR'})
                   </label>
                   <input
                     ref={fileInputRef}
@@ -289,15 +289,15 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                     htmlFor="file-upload-input"
                     className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-200 dark:border-zinc-700 rounded-xl hover:border-uerj-blue dark:hover:border-yellow-400 bg-slate-50 dark:bg-[#242424] hover:bg-blue-50/40 dark:hover:bg-zinc-800/60 cursor-pointer transition-colors"
                   >
-                    {ficheiroSelecionado ? (
+                    {arquivoSelecionado ? (
                       <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                        <span className="truncate max-w-[260px]">{ficheiroSelecionado.name}</span>
+                        <span className="truncate max-w-[260px]">{arquivoSelecionado.name}</span>
                       </div>
                     ) : (
                       <div className="flex flex-col items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
                         <Upload className="h-5 w-5 text-uerj-blue dark:text-yellow-400" />
-                        <span className="font-semibold text-slate-700 dark:text-zinc-200">Clique para escolher o ficheiro</span>
+                        <span className="font-semibold text-slate-700 dark:text-zinc-200">Clique para escolher o arquivo</span>
                         <span className="text-[10px] text-slate-400 dark:text-zinc-500">Até 20MB</span>
                       </div>
                     )}
@@ -318,7 +318,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                   disabled={submitting}
                   className="px-4 py-2 text-xs font-bold bg-uerj-blue hover:bg-uerj-blue-dark dark:bg-yellow-400 dark:hover:bg-yellow-300 text-white dark:text-zinc-950 rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
                 >
-                  {submitting ? 'A enviar...' : 'Publicar'}
+                  {submitting ? 'Enviando...' : 'Publicar'}
                 </button>
               </div>
             </form>
@@ -332,7 +332,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
 
         {loading ? (
           <div className="bg-white dark:bg-[#1E1E1E] p-8 rounded-2xl border border-slate-100 dark:border-[#2F2F2F] text-center text-xs text-slate-500 dark:text-zinc-400">
-            A carregar materiais...
+            Carregando publicações...
           </div>
         ) : materiais.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -369,7 +369,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                   <div className="flex items-center gap-2 text-slate-400 dark:text-zinc-500">
                     <span className="flex items-center gap-1"><User className="h-3 w-3" /> {mat.nomeAutor}</span>
                     <span>•</span>
-                    <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {new Date(mat.dataCriacao).toLocaleDateString('pt-PT')}</span>
+                    <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {new Date(mat.dataCriacao).toLocaleDateString('pt-BR')}</span>
                   </div>
 
                   {materialService.ehArquivoEnviado(mat) ? (
@@ -378,7 +378,7 @@ export function DisciplinaDetalhes({ disciplina, onBack }: DisciplinaDetalhesPro
                       onClick={() => handleAbrirArquivo(mat)}
                       className="inline-flex items-center gap-1 font-bold text-uerj-blue hover:text-uerj-blue-dark dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors cursor-pointer"
                     >
-                      Ver Ficheiro
+                      Ver Arquivo
                       <ExternalLink className="h-3 w-3" />
                     </button>
                   ) : mat.url && /^https?:\/\//i.test(mat.url) ? (
