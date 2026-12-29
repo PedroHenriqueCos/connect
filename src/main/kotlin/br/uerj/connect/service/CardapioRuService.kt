@@ -38,7 +38,7 @@ class CardapioRuService(
                     jantarSobremesa = "Maçã",
                     auditadoPor = "Pedro H. (Moderação Connect UERJ-ZO)",
                     auditadoEm = "Hoje às 11:20",
-                    confirmacoes = 24,
+                    confirmacoes = 0,
                     statusFila = "Moderada (~15 min)"
                 ),
                 CardapioRu(
@@ -58,7 +58,7 @@ class CardapioRuService(
                     jantarSobremesa = "Tangerina",
                     auditadoPor = "Moderação Acadêmica ZO",
                     auditadoEm = "Ontem às 18:00",
-                    confirmacoes = 12,
+                    confirmacoes = 0,
                     statusFila = "Rápida (< 5 min)"
                 ),
                 CardapioRu(
@@ -78,7 +78,7 @@ class CardapioRuService(
                     jantarSobremesa = "Goiaba",
                     auditadoPor = "Moderação Acadêmica ZO",
                     auditadoEm = "Há 2 dias",
-                    confirmacoes = 19,
+                    confirmacoes = 0,
                     statusFila = "Longa (> 25 min)"
                 ),
                 CardapioRu(
@@ -98,7 +98,7 @@ class CardapioRuService(
                     jantarSobremesa = "Pera",
                     auditadoPor = "Moderação Acadêmica ZO",
                     auditadoEm = "Há 3 dias",
-                    confirmacoes = 8,
+                    confirmacoes = 0,
                     statusFila = "Moderada (~15 min)"
                 ),
                 CardapioRu(
@@ -118,7 +118,7 @@ class CardapioRuService(
                     jantarSobremesa = "Laranja",
                     auditadoPor = "Moderação Acadêmica ZO",
                     auditadoEm = "Há 4 dias",
-                    confirmacoes = 15,
+                    confirmacoes = 0,
                     statusFila = "Rápida (< 5 min)"
                 )
             )
@@ -205,7 +205,6 @@ class CardapioRuService(
         ),
         lastUpdatedBy = entity.moderador?.nome ?: entity.auditadoPor,
         lastUpdatedAt = entity.atualizadoEm,
-        confirmations = entity.confirmacoes,
-        queueStatus = entity.statusFila
+        confirmations = entity.confirmacoes
     )
 }

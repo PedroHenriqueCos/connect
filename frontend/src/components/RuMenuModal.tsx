@@ -276,7 +276,7 @@ export function RuMenuModal({ isOpen, onClose, onMenuChange }: RuMenuModalProps)
             {/* Corpo do Cardápio */}
             <div className="p-6 space-y-6">
               
-              {/* Seletor Almoço / Jantar & Fila */}
+              {/* Seletor Almoço / Jantar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-[#2F2F2F] pb-4">
                 <div className="flex items-center gap-2 bg-slate-100 dark:bg-[#242424] p-1 rounded-xl w-fit">
                   <button
@@ -305,15 +305,6 @@ export function RuMenuModal({ isOpen, onClose, onMenuChange }: RuMenuModalProps)
                   >
                     🌙 Jantar (17h às 20h)
                   </button>
-                </div>
-
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-500 dark:text-zinc-400 flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5" /> Fila estimada:
-                  </span>
-                  <span className="font-bold text-amber-600 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400 border border-transparent dark:border-amber-500/20 px-2 py-0.5 rounded-md">
-                    {currentDay.queueStatus}
-                  </span>
                 </div>
               </div>
 

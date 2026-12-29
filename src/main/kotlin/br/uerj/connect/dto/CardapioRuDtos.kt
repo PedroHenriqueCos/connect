@@ -22,8 +22,7 @@ data class CardapioRuResponse(
     val dinner: RefeicaoDto,
     val lastUpdatedBy: String,
     val lastUpdatedAt: LocalDateTime?, // Nulo quando não há data real registrada
-    val confirmations: Int,
-    val queueStatus: String
+    val confirmations: Int
 )
 
 data class AtualizarRefeicaoRequest(

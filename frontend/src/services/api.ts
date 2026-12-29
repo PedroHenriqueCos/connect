@@ -72,7 +72,6 @@ export interface DayMenuData {
   lastUpdatedBy: string;
   lastUpdatedAt: string | null;
   confirmations: number;
-  queueStatus: 'Rápida (< 5 min)' | 'Moderada (~15 min)' | 'Longa (> 25 min)' | string;
 }
 
 export interface AtualizarRefeicaoPayload extends RefeicaoData {

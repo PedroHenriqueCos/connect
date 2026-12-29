@@ -65,6 +65,7 @@ data class CardapioRu(
     @Column(nullable = false)
     val confirmacoes: Int = 0,
 
+    // Valor fixo de exemplo: a coluna foi mantida, mas não é enviada nem exibida
     @Column(nullable = false)
     val statusFila: String = "Moderada (~15 min)"
 )

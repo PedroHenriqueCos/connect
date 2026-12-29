@@ -112,7 +112,7 @@ export const AuthPage: React.FC = () => {
               />
             </div>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 max-w-sm mt-2 leading-relaxed">
-              Acesse com sua conta institucional ou cadastre-se para participar dos fóruns, avisos e materiais da UERJ Zona Oeste.
+              Acesse com sua conta ou cadastre-se para participar dos fóruns, avisos e materiais da UERJ Zona Oeste.
             </p>
           </div>
 

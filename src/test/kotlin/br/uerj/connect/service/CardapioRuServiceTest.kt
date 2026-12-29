@@ -94,6 +94,16 @@ class CardapioRuServiceTest @Autowired constructor(
     }
 
     @Test
+    fun `cardapio inicial comeca sem confirmacoes`() {
+        val semana = cardapioService.listarSemana()
+        assertEquals(listOf(0, 0, 0, 0, 0), semana.map { it.confirmations })
+
+        cardapioService.confirmarCardapio(semana.first().id)
+
+        assertEquals(listOf(1, 0, 0, 0, 0), cardapioService.listarSemana().map { it.confirmations })
+    }
+
+    @Test
     fun `confirmar o cardapio nao muda data nem autor`() {
         val segunda = cardapioService.listarSemana().first()
         val atualizada = cardapioService.atualizarRefeicao(segunda.id, moderador.id, pedido("lunch"))
